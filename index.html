@@ -60,6 +60,7 @@ th{color:var(--mute);font-weight:500;white-space:nowrap}td.n{text-align:end;whit
 .legend{font-size:12px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+.mlv{position:sticky;top:0;z-index:5;background:var(--bg,#f4f1ea);padding:6px 2px;margin-bottom:8px}.mlv button{white-space:nowrap}.mlv .bdg{font-style:normal;background:#c62828;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:5px;font-weight:700}
 .tabs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;min-height:40px}
 .tabs button.on{background:var(--g2);color:#fff;border-color:var(--g2)}
 .q{font-size:13px;color:#fff;background:var(--red);padding:2px 10px;border-radius:10px}
@@ -290,14 +291,14 @@ let PIN=LS.get('pin',''),NAME=LS.get('name',''),D=null,R=null,queue=LS.get('queu
 $('#ttl').textContent='مصنع الأرز — '+RN;
 
 let SKEW=LS.get('skew',0);const NOW=()=>Date.now()+SKEW;
-let PENDING=0;const RD=['init','ver','report','myEval','warnings','links','adminGet','hrPreview'];
+let PENDING=0;const RD=['loginNames','init','ver','report','myEval','warnings','links','adminGet','hrPreview'];
 function netChanged(){window.dispatchEvent(new Event('mill-net'))}
 function call(action,data){const w=!RD.includes(action);if(w){PENDING++;netChanged()}const done=()=>{if(w){PENDING=Math.max(0,PENDING-1);netChanged()}};
  return call0(action,data).then(r=>{done();return r},e=>{done();if(w&&e&&e.net)NETFAIL=1;netChanged();throw e})}
 let NETFAIL=0;
 const API_URL='https://script.google.com/macros/s/AKfycbzZdFvldNr7G4wyMkMgBH8qS44XTx0QpUUA4JNDGIBhgH47fOxAdrvm9oFS0J1tNSqDlQ/exec';
 function call0(action,data){return new Promise((ok,no)=>{const req={role:ROLE,pin:PIN,name:NAME,action,data},NE=()=>no(Object.assign(new Error('net'),{net:1}));
- const H=r=>{if(r&&r.auth===false){PIN='';LS.set('pin','');if(!$('#lf'))login(r.msg);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.ok&&action==='init'&&r.data&&r.data.now){SKEW=r.data.now-Date.now();LS.set('skew',SKEW)}r&&r.ok?ok(r.data):no(new Error(r?r.msg:'خطأ'))};
+ const H=r=>{if(r&&r.expired){showExpired(r);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.auth===false){PIN='';LS.set('pin','');if(!$('#lf'))login(r.msg);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.ok&&action==='init'&&r.data&&r.data.now){SKEW=r.data.now-Date.now();LS.set('skew',SKEW)}r&&r.ok?ok(r.data):no(new Error(r?r.msg:'خطأ'))};
  if(typeof google!=='undefined'&&google.script&&google.script.run){google.script.run.withSuccessHandler(H).withFailureHandler(NE).api(req);return}
  if(!navigator.onLine){NE();return}
  const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=setTimeout(()=>{if(ac)ac.abort()},45000);
@@ -323,10 +324,14 @@ window.addEventListener('mill-net',sentStatus);
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 
 /* ---------- الدخول ---------- */
-function login(msg){
- $('#app').innerHTML=`<div class="card" style="max-width:420px;margin:20px auto"><h2>دخول ${RN}</h2>${msg?`<p class="note warn">${esc(msg)}</p>`:''}<form id="lf" class="form"><label class="wide">كلمة السر<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label><button class="btn wide">دخول</button></form></div>`;
- $('#lf').onsubmit=e=>{e.preventDefault();PIN=$('#pin').value.trim();LS.set('pin',PIN);start()};
-}
+function showExpired(r){if($('#expbox'))return;$('#app').innerHTML=`<div class="card" id="expbox" style="max-width:460px;margin:30px auto;text-align:center;border:3px solid #c62828"><div style="font-size:48px">⛔</div><h2>انتهت صلاحية البرنامج</h2><p>انتهت يوم <b>${esc(r.until||'')}</b>. كل البيانات محفوظة زي ما هي، ومفيش حاجة اتمسحت.</p><p class="note">للتجديد تواصل مع:<br><b>${esc(r.contact||'')}</b></p><details style="margin-top:10px;text-align:right"><summary style="cursor:pointer">🔑 تجديد (للمالك بس)</summary><div class="form" style="margin-top:8px"><label class="wide">كود المالك<input id="xoc" type="password"></label><label class="wide">صالح لحد<input id="xun" type="date"></label><button type="button" class="btn wide" id="xsv">تجديد</button></div></details></div>`;
+ $('#xsv').onclick=()=>{call('license',{code:v('#xoc'),until:v('#xun')}).then(()=>{toast('اتجدد ✓');setTimeout(()=>location.reload(),800)}).catch(e=>toast(e.message))}}
+function login(msg){const fill=(names,personal)=>{const nm0=NAME||LS.get('lname','');
+ $('#app').innerHTML=`<div class="card" style="max-width:420px;margin:20px auto"><h2>دخول ${RN}</h2>${msg?`<p class="note warn">${esc(msg)}</p>`:''}<form id="lf" class="form">${names.length?`<label class="wide">اسمك<select id="lnm"><option value="">— اختار اسمك —</option>${names.map(n=>`<option ${n===nm0?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}<label class="wide">${names.length?'رقمك السري':'كلمة السر'}<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label><button class="btn wide">دخول</button>${names.length&&personal?'<p class="note wide">كل واحد ليه رقم سري خاص بيه من المدير.</p>':''}</form></div>`;
+ $('#lf').onsubmit=e=>{e.preventDefault();if($('#lnm')){if(!v('#lnm'))return toast('اختار اسمك الأول');NAME=v('#lnm');LS.set('name',NAME);LS.set('lname',NAME)}PIN=$('#pin').value.trim();LS.set('pin',PIN);start()}};
+ if(ROLE==='master'||VIEW){fill([],false);return}
+ const c=LS.get('lnames',null);fill(c&&c.names?c.names:[],!!(c&&c.personal));
+ call('loginNames',{}).then(r=>{if(r&&r.names){LS.set('lnames',r);if($('#lf')&&!(($('#pin')||{}).value))fill(r.names,r.personal)}}).catch(()=>{})}
 async function start(){
  if(!PIN)return login();
  try{D=await call('init',{});}catch(e){if(e.net){D=LS.get('init',null);if(!D){$('#app').innerHTML='<div class="card note warn">مفيش اتصال بالإنترنت. جرّب تاني.</div>';return}toast('بدون اتصال — هتسجّل والبيانات هتتبعت لما النت يرجع')}else return}
@@ -918,18 +923,19 @@ function paddyView(){
 /* ---------- رابط المدير ---------- */
 let P={from:today(),to:today(),shift:'الكل',tab:'dash'};
 function periodOf(d){const y=+d.slice(0,4),m=+d.slice(5,7),day=+d.slice(8,10),ym=d.slice(0,8),last=new Date(Date.UTC(y,m,0)).getUTCDate();return day<=15?[ym+'01',ym+'15']:[ym+'16',ym+String(last).padStart(2,'0')]}
+const confirm2=l=>window.confirm('متأكد إنك عايز توقف رابط '+String(l||'').replace(/^\S+\s/,'')+' بالكامل؟ محدش هيقدر يفتحه لحد ما ترجّعه.');
 const ABR=[['op','🔧 المشغل'],['asst','🧑‍🔧 المساعد'],['fore','👷 رئيس العمال'],['elec','⚡ الكهربائي']];
-function renderAbs(){const b=$('#absbox');if(!b||!D)return;const A=D.absent||{},SB=D.subs||{},L=Object.fromEntries(ABR),n=Object.keys(A).length;
- b.innerHTML=`<details class="card" ${n?'open':''} style="padding:10px"><summary style="font-weight:700;cursor:pointer">👥 الحضور في الوردية دي ${n?'· <span style="color:#c62828">'+n+' غايب</span>':'· كله موجود'}</summary><div style="margin-top:8px">${ABR.map(([r,l])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${l}</b>${A[r]?' — <span style="color:#c62828">غايب من '+hm(A[r].at)+'</span>'+(SB[r]?' · بديله '+esc(L[SB[r]]||SB[r]):' · مفيش بديل'):''}</span>${VIEW?'':`<button class="btn sm ${A[r]?'':'ghost'}" data-ab="${r}">${A[r]?'✅ رجع':'🚫 غايب'}</button>`}</div>`).join('')}<p class="note" style="margin-top:6px">الغايب نقاطه الحرجة بتروح لبديله، ومش بيتحاسب في تقييم الوردية دي، ومش بتطلعلك في «محتاج تدخل». البديل بياخد مكافأة في تقييمه. البدلاء والمكافأة بيتظبطوا من ⚙️ الإدارة ← الأوقات.</p></div></details>`;
+function renderAbs(){const b=$('#absbox');if(!b||!D)return;const A=D.absent||{},SB=D.subs||{},L=Object.fromEntries(ABR),n=Object.keys(A).length,LC=D.lic||{},dl=LC.until?Math.ceil((new Date(LC.until+'T23:59:59')-new Date())/86400000):null;
+ b.innerHTML=(dl!=null&&dl<=7&&!VIEW?`<div class="alertbar" style="margin-bottom:8px">🔑 صلاحية البرنامج بتخلص ${dl<=0?'النهارده':'بعد '+dl+' يوم'} (${esc(LC.until)}) — جدّدها من ⚙️ الإدارة ← 🔑 الصلاحية</div>`:'')+`<details class="card" ${n?'open':''} style="padding:10px"><summary style="font-weight:700;cursor:pointer">👥 الحضور في الوردية دي ${n?'· <span style="color:#c62828">'+n+' غايب</span>':'· كله موجود'}</summary><div style="margin-top:8px">${ABR.map(([r,l])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${l}</b>${A[r]?' — <span style="color:#c62828">غايب من '+hm(A[r].at)+'</span>'+(SB[r]?' · بديله '+esc(L[SB[r]]||SB[r]):' · مفيش بديل'):''}</span>${VIEW?'':`<button class="btn sm ${A[r]?'':'ghost'}" data-ab="${r}">${A[r]?'✅ رجع':'🚫 غايب'}</button>`}</div>`).join('')}<p class="note" style="margin-top:6px">الغايب نقاطه الحرجة بتروح لبديله، ومش بيتحاسب في تقييم الوردية دي، ومش بتطلعلك في «محتاج تدخل». البديل بياخد مكافأة في تقييمه. البدلاء والمكافأة بيتظبطوا من ⚙️ الإدارة ← الأوقات.</p></div></details>`;
  b.querySelectorAll('[data-ab]').forEach(x=>x.onclick=()=>{const r=x.dataset.ab,was=!!A[r],ts=NOW(),cid='ab'+ts+r;x.disabled=true;
   call('events',{list:[{type:'غياب مسؤول',mach:r,cause:was?'رجع':'غايب',cid,ts}]}).then(()=>{if(was)delete A[r];else A[r]={at:ts};D.absent=A;renderAbs();needs();toast(was?'رجع ✓ ونقاطه رجعتله':'اتسجل غايب ✓ ونقاطه راحت لبديله')}).catch(e=>{x.disabled=false;toast(e.message)})})}
 function masterView(){
- $('#app').innerHTML=`<div id="needs"></div><div id="absbox"></div><div id="live"></div>
+ $('#app').innerHTML=`<div id="needs"></div><div id="look"></div><div id="lvbar" class="noprint"></div><div id="absbox"></div><div id="live"></div><div id="repwrap">
  <div class="tabs noprint mtabs" id="mt">${[['dash','📊','اللوحة'],['charts','📈','الرسوم والنسب'],['time','⏱','تحليل الوقت'],['checks','🔎','الفحوصات'],['stops','⏸','الوقفات'],['elec','⚡','الكهرباء'],['paddy','🌾','البادي والمخازن'],['parts','🧩','القطع'],['bags','🛍','الشكاير'],['add','✍️','تسجيل'],['eval','⭐','التقييم'],['admin','⚙️','الإدارة']].filter(([k])=>!VIEW||!['add','admin'].includes(k)).map(([k,i,l])=>`<button data-t="${k}" class="${P.tab===k?'on':''}"><span>${i}</span>${l}</button>`).join('')}</div>
  <div class="card noprint pbar"><div class="tabs" id="per" style="margin:0">${[['today','النهارده'],['yest','امبارح'],['week','آخر 7 أيام'],['per','الفترة دي'],['pper','الفترة اللي فاتت'],['month','الشهر ده']].map(([k,l])=>`<button data-p="${k}">${l}</button>`).join('')}</div>
  <details style="margin-top:6px"><summary class="lbl" style="cursor:pointer">📅 تاريخ مخصص / وردية معينة</summary><div class="form" style="margin-top:6px"><label>من<input type="date" id="f1" value="${P.from}"></label><label>إلى<input type="date" id="f2" value="${P.to}"></label>${sel('sh','الوردية',['الكل','نهاري','ليلي'],P.shift)}<button class="btn" id="go" style="align-self:end">عرض</button></div></details>
  <div class="share"><span id="prange" class="lbl" style="margin:0"></span><span style="flex:1"></span><button class="btn ghost sm" id="pdf">📄 PDF</button><button class="btn ghost sm" id="img">🖼 صورة</button><a class="btn ghost sm" id="wa" target="_blank" rel="noopener" style="text-decoration:none">💬 واتساب</a></div></div>
- <div id="rep"><div class="card">جاري التحميل…</div></div>`;
+ <div id="rep"><div class="card">جاري التحميل…</div></div></div>`;
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const t=today(),k=b.dataset.p,[pf,pt]=periodOf(t);P.from=k==='today'?t:k==='yest'?addD(t,-1):k==='week'?addD(t,-6):k==='per'?pf:k==='pper'?periodOf(addD(pf,-1))[0]:t.slice(0,8)+'01';P.to=k==='yest'?addD(t,-1):k==='pper'?addD(pf,-1):k==='per'?pt:t;$('#f1').value=P.from;$('#f2').value=P.to;load()});
  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.tab=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));render()});
  $('#go').onclick=()=>{P.from=v('#f1');P.to=v('#f2');P.shift=v('#sh');load()};
@@ -1041,17 +1047,17 @@ function live(s){
  const pad=(D.paddySt||[])[0],I=D.clean?cleanInfo():null;
  const lvC=L=>!L?'':/❌/.test(L.level)?'bad':/⚠/.test(L.level)?'warn':'good';
  $('#live').innerHTML=`<div class="banner ${CLS_BANNER[C.cls]}" style="margin-bottom:8px">${shiftTag()}<b>${CLS_ICON[C.cls]} ${esc(C.k)}</b><small>${s.since?liveLines(s).join(' · '):'لسه مفيش تسجيلات'}</small></div>
- <div class="card mnow">${pw}
+ <div class="card mnow"><section data-lv="now">${pw}
  ${items.length?`<div class="open" style="margin-top:0">${items.map(o=>`<div><span><b>${esc(o.type)}</b>${o.mach?' · '+esc(o.mach):''}${o.cause?' · '+esc(o.cause):''}${o.effect?' · '+esc(o.effect):''}${o.note?' — '+esc(o.note):''}</span><small>من ${hm(o.since)}</small></div>`).join('')}</div>`:''}
- ${(D.checks||[]).length?`<div class="mhead">🔎 النقاط الحرجة <small>(كل نقطة بيفحصها اللي إنت حددتهم)</small></div><div class="mck">${D.checks.map(c=>`<div class="mckt"><b>${esc(c.name)}</b>${['التشغيل','المساعد','العمال','الكهربائي'].filter(sd=>ckFor(c,sd)).map(sd=>{const k=checkState(sd,c,s),L=k.last;
+ </section><section data-lv="ck">${(D.checks||[]).length?`<div class="mhead">🔎 النقاط الحرجة <small>(كل نقطة بيفحصها اللي إنت حددتهم)</small></div><div class="mck">${D.checks.map(c=>`<div class="mckt"><b>${esc(c.name)}</b>${['التشغيل','المساعد','العمال','الكهربائي'].filter(sd=>ckFor(c,sd)).map(sd=>{const k=checkState(sd,c,s),L=k.last;
    return `<div class="mrow" data-due="${k.prod&&k.base?k.due:0}"><span class="mside">${SLBL[sd]}${subFor(c,sd)?' <small style="color:#b26a00">بدل '+esc((RLBL[subFor(c,sd)]||'').replace(/^\S+\s/,''))+'</small>':''}</span><span class="mclock">—</span><span class="mlast ${lvC(L)}">${L?(sameShift(L)?NUM(L.n)+' ':'')+esc(String(L.level).replace(/^\S+\s/,''))+' · '+ago(L.at):'لسه'}</span></div>`}).join('')}</div>`).join('')}</div>`:''}
- ${(()=>{const P0=(D.volt||{}).points||[];if(!P0.length)return '';
+ </section><section data-lv="volt">${(()=>{const P0=(D.volt||{}).points||[];if(!P0.length)return '';
   return `<div class="mhead">🔌 قراءة الجهد الدورية <small>(المتأخر بالأحمر — والقراءة برّه الطبيعي بالأحمر)</small></div><div class="mck">${P0.map(p=>`<div class="mckt"><b>${esc(p.name)} <small style="font-weight:400">${p.low&&p.high?p.low+'–'+p.high+' V · ':''}كل ${p.every} د</small></b>${p.roles.map(r=>{const x=vLast(p.name,r),st=x&&vState(p,x.v);return `<div class="mrow" data-due="${vDue(p,r)}"><span class="mside">${VRL[r]||r}</span><span class="mclock">—</span><span class="mlast ${st?(/طبيعي/.test(st)?'good':'bad'):''}">${x?(x.v!==''&&x.v!=null?'<bdi dir="ltr">'+esc(x.v)+' V</bdi> '+st:'📷 صورة')+' · من '+ago(x.at)+(x.by?' · '+esc(x.by):''):'لسه'}</span></div>`}).join('')}</div>`).join('')}</div>`})()}
- ${(()=>{const ER=D.elecR||[],W={},w=null;if(!ER.length&&!w)return '';const LE=D.lastElecR||{},lc=l=>!l?'':/❌/.test(l)?'bad':/⚠/.test(l)?'warn':'good';
+ </section><section data-lv="elec">${(()=>{const ER=D.elecR||[],W={},w=null;if(!ER.length&&!w)return '';const LE=D.lastElecR||{},lc=l=>!l?'':/❌/.test(l)?'bad':/⚠/.test(l)?'warn':'good';
   const wr=w?(()=>{const lr=w.reads[w.reads.length-1];return `<div class="mrow" data-due="${(lr?lr.at:w.from)+(W.every||10)*60000}"><span class="mside">⚡ بعد ${esc(w.why)}</span><span class="mclock">—</span><span class="mlast ${lr?(/طبيعي/.test(lr.level)?'good':'bad'):''}">${lr?esc(lr.level)+(lr.v?' <bdi dir="ltr">'+esc(lr.v)+' V</bdi>':'')+' · من '+ago(lr.at)+' · '+w.reads.length+' قراءة':'لسه محدش قرا — من '+ago(w.from)}</span></div>`})():'';
   const rr=ER.map(c=>{const L=LE[c.name],due=(L?L.at:((D.cur||{}).from||NOW()))+c.every*60000;return `<div class="mrow" data-due="${due}"><span class="mside">${esc(c.name)}</span><span class="mclock">—</span><span class="mlast ${lc(L&&L.level)}">${L?esc(L.level)+' · من '+ago(L.at)+(L.by?' · '+esc(L.by):''):'لسه'}</span></div>`}).join('');
   return `<div class="mhead">⚡ نقاط الكهربائي الحرجة</div><div class="mck"><div class="mckt" style="grid-column:1/-1"><b>الكهربائي</b>${wr}${rr}</div></div>`})()}
- <div class="mtiles">
+ </section><section data-lv="crew"><div class="mtiles">
   ${pad?`<div class="mtile"><small>🌾 البادي ${sameShift(pad)?NUM(pad.n):''}</small><b class="${/مليانة/.test(pad.st)?'good':/إهمال/.test(pad.st)?'bad':/فاضية/.test(pad.st)?'warn':''}">${esc(pad.st)}</b><small>${esc(pad.by||'')} · من ${ago(pad.at)}</small></div>`:''}
   ${I&&I.due?`<div class="mtile"><small>🧹 تنظيف الحاسي (${esc(I.cur.shift||'')})</small>${I.done?`<b class="${/^تم/.test(I.done.st)?'good':'bad'}">${/^تم/.test(I.done.st)?'✅ اتنضفت':'⚠ ما اتنضفتش'}</b><small>${esc(I.done.by||'')} · ${hm(I.done.at)}</small>`:'<b class="warn">لسه</b>'}</div>`:''}
   ${(D.crew||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>👷 أقسام العمال (آخر متابعة لرئيس العمال)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.crew.map(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L),due=Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000,late=NOW()>due;
@@ -1063,9 +1069,35 @@ function live(s){
    ${D.spots.map(c=>{const L=(D.lastSpot||{})[c.name],mine=L&&sameShift(L),late=NOW()>Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000;return `<span class="pill" style="background:${late||mine&&/❌/.test(L.level)?'#fdecea':mine&&/⚠/.test(L.level)?'#fff8e1':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${mine?L.level.split(' ')[0]:'⏳'} ${esc(c.name)} ${mine?'· '+ago(L.at):''}${late?' · متأخر':''}</span>`}).join('')}</div></div>`:''}
 
   <div class="mtile"><small>🔄 آخر تحديث</small><b>${hm(s.at||NOW())}</b><small>بيتحدث لوحده</small></div>
- </div></div>`;
- tickMaster();
+ </div></section></div>`;
+ tickMaster();renderLV();
 }
+/* ---------- تبويبات شاشة المدير + «محتاج نظرة» ---------- */
+const LVT=[['now','🟢','الآن'],['ck','🔎','النقاط الحرجة'],['volt','🔌','الجهد'],['elec','⚡','الكهربائي'],['crew','👷','العمال والنظافة'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
+const LVN=Object.fromEntries(LVT.map(x=>[x[0],x[2]])),LVI=Object.fromEntries(LVT.map(x=>[x[0],x[1]])),LVK={ck:'ck',pw:'now',stop:'now',cr:'crew',sp:'crew',er:'elec',pm:'crew'};
+const lvOf=k=>LVK[String(k).split('|')[0]]||'now';
+function lookItems(){const I=needIssues().filter(x=>!silenced(x.key)).map(x=>({t:(RLBL[x.role]||'')+': '+x.t,lv:lvOf(x.key),late:1}));
+ const vs=document.querySelectorAll('#live section[data-lv="volt"] .mrow.late').length,vb=document.querySelectorAll('#live section[data-lv="volt"] .mlast.bad').length;
+ if(vs)I.push({t:'🔌 '+vs+' قراءة جهد متأخرة',lv:'volt',late:1});if(vb)I.push({t:'🔌 '+vb+' قراءة جهد برّه الطبيعي',lv:'volt'});
+ const A=Object.keys(D.absent||{}).length;if(A)I.push({t:'👥 '+A+' غايب في الوردية دي — نقاطهم مع البدلاء',lv:'abs'});
+ return I}
+function lvCounts(){const c={};document.querySelectorAll('#live section[data-lv]').forEach(x=>{c[x.dataset.lv]=x.querySelectorAll('.mrow.late').length});
+ needIssues().filter(x=>!silenced(x.key)).forEach(x=>{const k=lvOf(x.key);if(k==='crew'||k==='now')c[k]=(c[k]||0)+1});c.abs=Object.keys(D.absent||{}).length;return c}
+let LVSIG='';
+function renderLV(){const bar=$('#lvbar');if(!bar||!$('#live'))return;
+ if(!P.lv){const I=lookItems();P.lv=I.length?I[0].lv:'now'}
+ const nw=document.querySelector('#live section[data-lv="now"]');if(nw&&!nw.textContent.trim())nw.innerHTML='<p class="note" style="text-align:center;margin:6px 0">✅ مفيش أعطال أو وقفات مفتوحة دلوقتي — التفاصيل في باقي التبويبات</p>';
+ const has=k=>k==='rep'||k==='abs'||(()=>{const x=document.querySelector('#live section[data-lv="'+k+'"]');return x&&x.textContent.trim().length>0})();
+ const T=LVT.filter(([k])=>has(k));if(!T.some(x=>x[0]===P.lv))P.lv='now';const C=lvCounts(),sig=P.lv+JSON.stringify(C)+T.length;
+ if(sig!==LVSIG){LVSIG=sig;bar.innerHTML=`<div class="tabs mlv">${T.map(([k,i,l])=>`<button type="button" data-lv="${k}" class="${P.lv===k?'on':''}"><span>${i}</span>${l}${C[k]?`<em class="bdg">${C[k]}</em>`:''}</button>`).join('')}</div>`;
+  bar.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{P.lv=b.dataset.lv;renderLV();window.scrollTo({top:bar.offsetTop-70,behavior:'smooth'})})}
+ const t=P.lv;document.querySelectorAll('#live section[data-lv]').forEach(x=>x.hidden=x.dataset.lv!==t);
+ const mn=$('#live .mnow');if(mn)mn.hidden=t==='rep'||t==='abs';if($('#absbox'))$('#absbox').hidden=t!=='abs';if($('#repwrap'))$('#repwrap').hidden=t!=='rep';
+ renderLook()}
+function renderLook(){const b=$('#look');if(!b||!D)return;const L=lookItems();
+ b.innerHTML=L.length?`<div class="card" style="border:2px solid #b26a00;padding:10px;margin-bottom:8px"><h2 style="margin:0 0 6px;font-size:16px">👀 محتاج نظرة دلوقتي <small style="color:var(--mute)">(${L.length}) — دوس عشان تروح له</small></h2>${L.slice(0,4).map(x=>`<button type="button" class="todo ${x.late?'late':'soon'}" data-lk="${x.lv}" style="padding:7px 10px;font-size:14px;margin-top:4px"><b style="font-weight:600">${esc(x.t)}</b><span>${LVI[x.lv]||''} ←</span></button>`).join('')}${L.length>4?`<button type="button" class="btn ghost sm" id="lkall" style="width:100%;margin-top:6px">و${L.length-4} كمان — اعرض الكل</button>`:''}</div>`:'<div class="card" style="padding:8px;margin-bottom:8px;text-align:center;color:var(--g2)">✅ مفيش حاجة محتاجة نظرة دلوقتي</div>';
+ b.querySelectorAll('[data-lk]').forEach(x=>x.onclick=()=>{P.lv=x.dataset.lk;renderLV()});if($('#lkall'))$('#lkall').onclick=needsModal}
+setInterval(()=>{if($('#lvbar'))renderLV()},5000);
 function tickMaster(){document.querySelectorAll('#live .mrow').forEach(r=>{const due=+r.dataset.due,c=r.querySelector('.mclock');if(!due){c.textContent='—';r.className='mrow';return}
  const left=due-NOW();c.textContent=(left<0?'+':'')+mmss(left);r.className='mrow '+(left<0?'late':left<=600000?'soon':'ok')})}
 setInterval(()=>{if($('#live'))tickMaster()},1000);
@@ -1149,13 +1181,38 @@ function causeDetail(r){
  <h2 style="margin-top:12px">كل المرات</h2>${tbl(['اليوم','الوردية','من','المدة','الماكينة','المشغل','تفاصيل'],r.list.sort((a,b)=>a.at-b.at).map(x=>[x.day,x.shift,hm(x.at)+(x.carried?' (مكمّل من الوردية اللي قبلها)':''),fx(x.min,0)+' د',x.mach,x.op,x.note]))}</div>`;
 }
 /* ---------- الإدارة الكاملة ---------- */
-const AS=[['links','🔗 الروابط',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
+const AS=[['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
 let AD={sheet:'links',data:null,q:''};
 function adminTab(){
  return `<div class="card"><h2>⚙️ الإدارة الكاملة</h2><p class="note">من هنا تعدّل أو تحذف أي حاجة من غير ما تفتح الشيت. كل تعديل بيتسجل في «سجل التعديلات». السجلات بتتعرض للفترة اللي فوق.</p>
  <div class="chips" id="ash">${AS.map(([k,l])=>`<button type="button" class="chipb ${AD.sheet===k?'on':''}" data-s="${k}">${l}</button>`).join('')}</div></div><div id="abody"><div class="card">جاري التحميل…</div></div>`}
 async function adminLoad(){
  const b=$('#abody');if(!b)return;
+ if(AD.sheet==='lic'){const L=D.lic||{};const dl=L.until?Math.ceil((new Date(L.until+'T23:59:59')-new Date())/86400000):null;
+  b.innerHTML=`<div class="card"><h2>🔑 صلاحية البرنامج</h2><p style="font-size:17px">${L.until?`صالح لحد <b>${esc(L.until)}</b> — ${dl>=0?'باقي <b>'+dl+'</b> يوم':'<b style="color:#c62828">منتهي</b>'}`:'<b>مفتوح — من غير تاريخ انتهاء</b>'}</p><p class="note">بعد التاريخ ده البرنامج كله بيقف لكل الروابط (والمدير كمان)، والبيانات بتفضل محفوظة زي ما هي. التعديل هنا بـ<b>كود المالك</b>: كود منفصل عن كلمة سر المدير، محدش يعرفه غيرك، وبيه بس تقدر تجدد حتى بعد ما البرنامج يقف.</p>
+  <div class="form">${L.hasCode?'<label class="wide">كود المالك<input id="loc" type="password"></label>':'<label class="wide">اعمل كود المالك (أول مرة — احفظه كويس ومتقولوش لحد)<input id="lnc" type="password"></label>'}
+  <label class="wide">صالح لحد<input id="lun" type="date" value="${esc(L.until||'')}"></label><div class="wide chips" id="lqk">${[[30,'+ شهر'],[90,'+ 3 شهور'],[180,'+ 6 شهور'],[365,'+ سنة'],[0,'مفتوح (من غير تاريخ)']].map(([d,l])=>`<button type="button" class="chipb" data-d="${d}">${l}</button>`).join('')}</div>
+  <label class="wide">بيانات التواصل اللي بتظهر لما الصلاحية تخلص<input id="lct" value="${esc(L.contact||'')}"></label>
+  ${L.hasCode?'<label class="wide">كود مالك جديد (اختياري)<input id="lnc" type="password" placeholder="سيبه فاضي لو مش هتغيّره"></label>':''}
+  <button type="button" class="btn wide" id="lsv">💾 حفظ</button></div></div>`;
+  $('#lqk').onclick=e=>{const x=e.target.closest('.chipb');if(!x)return;const d=+x.dataset.d;if(!d){$('#lun').value='';return}const t0=today(),base=new Date(((L.until&&L.until>t0)?L.until:t0)+'T12:00:00');base.setDate(base.getDate()+d);$('#lun').value=base.toISOString().slice(0,10)};
+  $('#lsv').onclick=()=>{call('license',{code:($('#loc')||{}).value||'',setCode:($('#lnc')||{}).value||'',until:v('#lun'),contact:v('#lct')}).then(r=>{D.lic=r;toast('اتحفظ ✓');adminLoad()}).catch(e=>toast(e.message))};return}
+ if(AD.sheet==='upins'){b.innerHTML='<div class="card">جاري التحميل…</div>';let Q;try{Q=await call('upinsGet',{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
+  const RLx={op:'🔧 المشغلين',asst:'🧑‍🔧 المساعدين',prod:'📦 مسؤولين الإنتاج',fore:'👷 رؤساء العمال',elec:'⚡ الكهربائيين',paddy:'🌾 مسؤولين البادي'};let only=!!Q.only;const BLK=Q.blocks||{roles:{},names:{}};BLK.roles=BLK.roles||{};BLK.names=BLK.names||{};const isB=(r,n)=>!!(BLK.names[r]||{})[n];
+  const RLK={op:'🔧 المشغل',asst:'🧑‍🔧 المساعد',prod:'📦 الإنتاج',fore:'👷 رئيس العمال',elec:'⚡ الكهربائي',paddy:'🌾 البادي',view:'👁 المتابعة (الإدارة العليا)'};
+  b.innerHTML=`<div class="card"><h2>🔐 الرقم السري لكل شخص</h2><p class="note">كل واحد بيفتح رابط وظيفته، يختار اسمه، ويكتب <b>رقمه هو</b> — فمحدش يقدر يسجّل باسم غيره. الأسماء بتيجي من «👥 الأسماء» وشيت الـ HR. الأرقام محفوظة في السكريبت مش في الشيت، ومحدش بيشوفها غيرك.</p>
+  <div class="lbl" style="margin-top:8px"><b>اللي مالوش رقم شخصي:</b></div><div class="chips" id="uon"><button type="button" class="chipb ${only?'':'on'}" data-v="0">يدخل بكلمة سر الرابط (فترة انتقالية)</button><button type="button" class="chipb ${only?'on':''}" data-v="1">🔒 مايدخلش — بالرقم الشخصي بس</button></div></div>
+  <div class="card"><h2>⛔ إيقاف رابط بالكامل</h2><p class="note">الرابط المتوقف محدش يقدر يفتحه أو يسجّل منه لحد ما ترجّعه. لإيقاف شخص واحد بس، استخدم ⛔ جنب اسمه تحت.</p><div class="chips" id="rof">${Object.keys(RLK).map(r=>`<button type="button" class="chipb ${BLK.roles[r]?'on':''}" data-ro="${r}" style="${BLK.roles[r]?'background:#c62828;border-color:#c62828;color:#fff':''}">${BLK.roles[r]?'⛔ ':''}${RLK[r]}</button>`).join('')}</div></div>
+  ${Object.keys(RLx).filter(r=>(Q.names[r]||[]).length).map(r=>`<div class="card"><h2>${RLx[r]}</h2>${Q.names[r].map(n=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);${isB(r,n)?'background:#ffebee':''}"><b style="flex:1;${isB(r,n)?'text-decoration:line-through;color:#c62828':''}">${esc(n)}${isB(r,n)?' <small style="text-decoration:none">موقوف</small>':''}</b><button type="button" class="btn sm ${isB(r,n)?'':'ghost'}" data-ub="${r}" data-bn="${esc(n)}">${isB(r,n)?'✅ رجّعه':'⛔'}</button><input data-ur="${r}" data-un="${esc(n)}" value="${esc(((Q.pins||{})[r]||{})[n]||'')}" placeholder="مالوش رقم" inputmode="numeric" style="width:120px;direction:ltr;text-align:center"><button type="button" class="btn sm ghost" data-ug="${r}" data-gn="${esc(n)}" title="رقم عشوائي">🎲</button></div>`).join('')}</div>`).join('')||'<div class="card note">مفيش أسماء — ضيفهم من «👥 الأسماء» الأول.</div>'}
+  <button class="btn" id="usv" style="width:100%">💾 حفظ الأرقام</button><p class="note" style="margin-top:8px">🎲 = رقم عشوائي من 4 أرقام. بعد الحفظ ابعت لكل واحد رقمه لوحده. أي حد داخل دلوقتي باسم ليه رقم جديد، البرنامج هيطلب منه رقمه.</p>`;
+  $('#uon').onclick=e=>{const x=e.target.closest('.chipb');if(!x)return;only=x.dataset.v==='1';$('#uon').querySelectorAll('.chipb').forEach(y=>y.classList.toggle('on',y===x))};
+  const blkSave=m=>call('upinsSave',{pins:Q.pins||{},only:!!Q.only,blocks:BLK}).then(()=>{toast(m);adminLoad()}).catch(e=>toast(e.message));
+  $('#rof').onclick=e=>{const x=e.target.closest('[data-ro]');if(!x)return;const r=x.dataset.ro,on=!BLK.roles[r];if(on&&!confirm2(RLK[r]))return;if(on)BLK.roles[r]=1;else delete BLK.roles[r];blkSave(on?'اتوقف الرابط ⛔':'الرابط رجع ✓')};
+  b.querySelectorAll('[data-ub]').forEach(x=>x.onclick=()=>{const r=x.dataset.ub,n=x.dataset.bn,B=BLK.names[r]=BLK.names[r]||{},on=!B[n];if(on)B[n]=1;else delete B[n];blkSave(on?'اتوقف «'+n+'» ⛔':'«'+n+'» رجع ✓')});
+  b.querySelectorAll('[data-ug]').forEach(x=>x.onclick=()=>{const inp=[...b.querySelectorAll('[data-ur]')].find(i=>i.dataset.ur===x.dataset.ug&&i.dataset.un===x.dataset.gn);if(inp)inp.value=String(1000+Math.floor(Math.random()*9000))});
+  $('#usv').onclick=()=>{const P={};b.querySelectorAll('[data-ur]').forEach(i=>{const v0=i.value.trim();if(v0)(P[i.dataset.ur]=P[i.dataset.ur]||{})[i.dataset.un]=v0});
+   if(only&&!Object.keys(P).length)return toast('مفيش ولا رقم — مينفعش تقفل الدخول بكلمة سر الرابط');
+   call('upinsSave',{pins:P,only,blocks:BLK}).then(()=>{toast('اتحفظت الأرقام ✓');adminLoad()}).catch(e=>toast(e.message))};return}
  if(AD.sheet==='pins'){b.innerHTML=`<div class="card"><h2>كلمات السر</h2><div class="form">${sel('pr','الرابط',['master','op','asst','prod','fore','elec','paddy','view'].map(r=>r))}<label>كلمة السر الجديدة<input id="pp1" inputmode="numeric"></label><button class="btn" id="psv" style="align-self:end">حفظ</button></div><p class="note">master = المدير · op = المشغل · prod = مسؤول الإنتاج · fore = رئيس العمال · elec = الكهربائي · asst = مساعد المشغل · paddy = مسؤول البادي · view = المتابعة (مشاهدة فقط). اللي متسجلين بالكلمة القديمة هيطلب منهم الجديدة.</p></div>`;
   $('#psv').onclick=()=>{if(!v('#pp1'))return toast('اكتب كلمة السر');call('setPin',{role:v('#pr'),pin:v('#pp1')}).then(()=>{toast('اتغيرت ✓');if(v('#pr')==='master'){PIN=v('#pp1');LS.set('pin',PIN)}}).catch(e=>toast(e.message))};return}
  if(AD.sheet==='crew'){
@@ -1258,17 +1315,17 @@ async function adminLoad(){
  if(AD.sheet==='links'){
   b.innerHTML='<div class="card">جاري التحميل…</div>';let L0;try{L0=await call('links',{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
   L0=L0||[];const base0=L0.length?((L0[0].backup||L0[0].url)||'').split('?')[0]:'',site0=L0.length&&L0[0].backup&&L0[0].url!==L0[0].backup?(L0[0].url||'').split('?')[0]:'';
+  const LB=(id,u,lab,st,wa,x)=>`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;${st}"><div style="font-size:13px;font-weight:700">${lab}</div><input readonly id="${id}" value="${esc(u)}" style="margin:6px 0;direction:ltr;font-size:13px" onclick="this.select()"><div style="display:flex;gap:8px"><button class="btn sm" data-cp="${id}">📋 نسخ</button>${wa&&x.role!=='master'?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" rel="noopener" href="${WA_URL}${encodeURIComponent('رابط '+x.label+' — برنامج المصنع:'+NL+u)}">💬 واتساب</a>`:''}</div></div>`;
   b.innerHTML=`<div class="card"><h2>🔧 رابط البرنامج الأساسي</h2><p class="note">لو الروابط تحت بتفتح «unable to open the file»: في Apps Script اضغط Deploy ← Manage deployments ← Copy (تحت Web app)، والصقه هنا واضغط حفظ. كل الروابط هتتظبط لوحدها هنا وفي ورقة «الروابط».</p>
   <input id="baseu" value="${esc(base0)}" style="direction:ltr;font-size:13px;margin:6px 0" onclick="this.select()"><button class="btn" id="basesv">💾 حفظ الرابط</button></div>
   <div class="card"><h2>🌐 الموقع المجاني (بيفتح من غير نت)</h2><p class="note">لو كتبت رابط الموقع هنا، كل الروابط تحت هتطلع عليه. الرابط الأساسي فوق بيفضل شغال كرابط احتياطي. سيبه فاضي عشان ترجع لروابط جوجل.</p>
   <input id="siteu" value="${esc(site0)}" placeholder="مثال: hima-factory.github.io" style="direction:ltr;font-size:13px;margin:6px 0" onclick="this.select()"><button class="btn" id="sitesv">💾 حفظ رابط الموقع</button></div>
   <div class="card"><h2>🔗 الروابط</h2><p class="note">اضغط «نسخ» والصق الرابط في أي مكان، أو «واتساب» عشان تبعته علطول. نفس الروابط مكتوبة كمان في ورقة «الروابط» في الشيت.</p>
   ${L0.map((x,i)=>`<div style="border-bottom:1px solid var(--line);padding:10px 0"><b>${esc(x.label)}</b>${x.role==='master'?' <small style="color:#c62828">(ليك أنت بس — متبعتهوش لحد)</small>':''}
-  <input readonly id="lk${i}" value="${esc(x.url)}" style="margin:6px 0;direction:ltr;font-size:13px" onclick="this.select()">${x.backup&&x.backup!==x.url?`<small class="note" style="display:block;direction:ltr;word-break:break-all">احتياطي: ${esc(x.backup)}</small>`:''}
-  <div style="display:flex;gap:8px"><button class="btn sm" data-cp="${i}">📋 نسخ</button>${x.role==='master'?'':`<a class="btn sm ghost" style="text-decoration:none" target="_blank" rel="noopener" href="${WA_URL}${encodeURIComponent('رابط '+x.label+' — برنامج المصنع:'+NL+x.url)}">💬 واتساب</a>`}</div></div>`).join('')}</div>`;
+  ${(()=>{const two=x.backup&&x.backup!==x.url;return LB('lk'+i,x.url,two?'🌐 رابط الموقع — الأساسي (بيفتح من غير نت)':'🔗 رابط جوجل',two?'background:#e8f5e9;border:2px solid #2e7d32':'background:#f5f5f5;border:1px solid var(--line)',1,x)+(two?LB('lb'+i,x.backup,'🟡 رابط جوجل — احتياطي (لو الموقع وقف بس)','background:#fff8e1;border:1px dashed #b26a00',0,x):'')})()}</div>`).join('')}</div>`;
   $('#sitesv').onclick=()=>{let u=v('#siteu').trim();if(u){u=u.replace(/[?#].*$/,'');if(!/^https?:/.test(u))u='https:'+String.fromCharCode(47,47)+u;if(!/\/$/.test(u))u+=String.fromCharCode(47)}call('setSettings',{vals:{site_url:u}}).then(()=>{toast(u?'الروابط بقت على الموقع ✓':'رجعت لروابط جوجل ✓');adminLoad()}).catch(e=>toast(e.message))};
   $('#basesv').onclick=()=>{const u=v('#baseu');if(!u)return toast('الصق الرابط الأول');call('setAppUrl',{url:u}).then(()=>{toast('اتظبطت الروابط ✓');adminLoad()}).catch(e=>toast(e.message))};
-  b.querySelectorAll('[data-cp]').forEach(btn=>btn.onclick=async()=>{const inp=$('#lk'+btn.dataset.cp);inp.select();let ok=false;try{await navigator.clipboard.writeText(inp.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}btn.textContent=ok?'✓ اتنسخ':'اضغط على الرابط وانسخه';setTimeout(()=>btn.textContent='📋 نسخ',2500)});
+  b.querySelectorAll('[data-cp]').forEach(btn=>btn.onclick=async()=>{const inp=$('#'+btn.dataset.cp);inp.select();let ok=false;try{await navigator.clipboard.writeText(inp.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}btn.textContent=ok?'✓ اتنسخ':'اضغط على الرابط وانسخه';setTimeout(()=>btn.textContent='📋 نسخ',2500)});
   return}
  if(AD.sheet==='timers'){
   b.innerHTML='<div class="card">جاري التحميل…</div>';let S0;try{S0=(await call('adminGet',{sheet:'الإعدادات'})).rows.reduce((o,r)=>(o[r.v[0]]=r.v[1],o),{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
