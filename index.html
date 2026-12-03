@@ -192,7 +192,7 @@ input,select,textarea{min-height:42px;padding:8px 10px}
 </style>
 </head>
 <body>
-<header><div><h1 id="ttl">مصنع الأرز</h1><small id="who"></small></div><div id="hdr" class="noprint"></div></header>
+<header><div><h1 id="ttl">مصنع الأرز</h1><small id="who"></small><small id="licln" style="display:block;opacity:.9;font-size:11.5px"></small></div><div id="hdr" class="noprint"></div></header>
 <main id="app"><div class="card">جاري التحميل…</div></main>
 <div id="modal"></div>
 <script>
@@ -324,6 +324,9 @@ window.addEventListener('mill-net',sentStatus);
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 
 /* ---------- الدخول ---------- */
+const licDays=u=>u?Math.ceil((new Date(u+'T23:59:59')-new Date())/86400000):null;
+function licLine(){const e=$('#licln');if(!e||!D)return;const u=(D.lic||{}).until,dl=licDays(u);e.textContent=!u?'🔑 البرنامج مفتوح (من غير تاريخ انتهاء)':'🔑 صالح لحد '+u+(dl>=0?' · باقي '+dl+' يوم':' · منتهي');e.style.color=u&&dl<=7?'#ffcdd2':''}
+setInterval(licLine,30000);
 function showExpired(r){if($('#expbox'))return;$('#app').innerHTML=`<div class="card" id="expbox" style="max-width:460px;margin:30px auto;text-align:center;border:3px solid #c62828"><div style="font-size:48px">⛔</div><h2>انتهت صلاحية البرنامج</h2><p>انتهت يوم <b>${esc(r.until||'')}</b>. كل البيانات محفوظة زي ما هي، ومفيش حاجة اتمسحت.</p><p class="note">للتجديد تواصل مع:<br><b>${esc(r.contact||'')}</b></p><details style="margin-top:10px;text-align:right"><summary style="cursor:pointer">🔑 تجديد (للمالك بس)</summary><div class="form" style="margin-top:8px"><label class="wide">كود المالك<input id="xoc" type="password"></label><label class="wide">صالح لحد<input id="xun" type="date"></label><button type="button" class="btn wide" id="xsv">تجديد</button></div></details></div>`;
  $('#xsv').onclick=()=>{call('license',{code:v('#xoc'),until:v('#xun')}).then(()=>{toast('اتجدد ✓');setTimeout(()=>location.reload(),800)}).catch(e=>toast(e.message))}}
 function login(msg){const fill=(names,personal)=>{const nm0=NAME||LS.get('lname','');
@@ -338,7 +341,7 @@ async function start(){
  LS.set('init',D);
  if(D.epoch){const q0=queue.length+other.length;queue=queue.filter(e=>e.ts>=D.epoch);other=other.filter(e=>(e.data.ts||0)>=D.epoch);LS.set('queue',queue);LS.set('queue2',other);if(q0!==queue.length+other.length)toast('اتمسحت تسجيلات قديمة من فترة التجارب')}
  if(D.names&&D.names.length&&!NAME&&ROLE!=='master'&&!VIEW)return pickName();
- $('#who').textContent=(VIEW?'👁 مشاهدة فقط · ':'')+(NAME?NAME+' · ':'')+'وردية '+(D.cur?D.cur.shift:'');
+ $('#who').textContent=(VIEW?'👁 مشاهدة فقط · ':'')+(NAME?NAME+' · ':'')+'وردية '+(D.cur?D.cur.shift:'');licLine();
  $('#hdr').innerHTML=`${ROLE!=='master'&&!VIEW?`<button class="btn sm ghost" id="mute" title="صوت التنبيه">${MUTE?'🔕':'🔔'}</button> `:''}<button class="btn sm ghost" id="out">خروج</button>`;
  if($('#mute'))$('#mute').onclick=()=>{MUTE=!MUTE;LS.set('mute',MUTE);$('#mute').textContent=MUTE?'🔕':'🔔';if(!MUTE)beep()};
  $('#out').onclick=()=>{PIN='';NAME='';LS.set('pin','');LS.set('name','');login()};
@@ -1188,15 +1191,26 @@ function adminTab(){
  <div class="chips" id="ash">${AS.map(([k,l])=>`<button type="button" class="chipb ${AD.sheet===k?'on':''}" data-s="${k}">${l}</button>`).join('')}</div></div><div id="abody"><div class="card">جاري التحميل…</div></div>`}
 async function adminLoad(){
  const b=$('#abody');if(!b)return;
- if(AD.sheet==='lic'){const L=D.lic||{};const dl=L.until?Math.ceil((new Date(L.until+'T23:59:59')-new Date())/86400000):null;
+ if(AD.sheet==='lic'){const L=D.lic||{},PW=(id,l,ph)=>`<label class="wide">${l}<div style="display:flex;gap:6px"><input id="${id}" type="password" placeholder="${ph}" autocomplete="new-password" style="flex:1"><button type="button" class="btn sm ghost" data-eye="${id}">👁 إظهار</button></div></label>`;const dl=L.until?Math.ceil((new Date(L.until+'T23:59:59')-new Date())/86400000):null;
   b.innerHTML=`<div class="card"><h2>🔑 صلاحية البرنامج</h2><p style="font-size:17px">${L.until?`صالح لحد <b>${esc(L.until)}</b> — ${dl>=0?'باقي <b>'+dl+'</b> يوم':'<b style="color:#c62828">منتهي</b>'}`:'<b>مفتوح — من غير تاريخ انتهاء</b>'}</p><p class="note">بعد التاريخ ده البرنامج كله بيقف لكل الروابط (والمدير كمان)، والبيانات بتفضل محفوظة زي ما هي. التعديل هنا بـ<b>كود المالك</b>: كود منفصل عن كلمة سر المدير، محدش يعرفه غيرك، وبيه بس تقدر تجدد حتى بعد ما البرنامج يقف.</p>
-  <div class="form">${L.hasCode?'<label class="wide">كود المالك<input id="loc" type="password"></label>':'<label class="wide">اعمل كود المالك (أول مرة — احفظه كويس ومتقولوش لحد)<input id="lnc" type="password"></label>'}
-  <label class="wide">صالح لحد<input id="lun" type="date" value="${esc(L.until||'')}"></label><div class="wide chips" id="lqk">${[[30,'+ شهر'],[90,'+ 3 شهور'],[180,'+ 6 شهور'],[365,'+ سنة'],[0,'مفتوح (من غير تاريخ)']].map(([d,l])=>`<button type="button" class="chipb" data-d="${d}">${l}</button>`).join('')}</div>
+  <div class="form">${L.hasCode?PW('loc','كود المالك',''):PW('lnc','اعمل كود المالك (أول مرة — احفظه كويس ومتقولوش لحد)','')+PW('lnc2','اكتبه تاني للتأكيد','')+'<p class="note wide" id="lncm" style="margin:0"></p>'}
+  <div class="wide"><div class="lbl"><b>المدة</b> — اختار، أو حدد التاريخ بنفسك تحت</div><div class="chips" id="lqk">${[[30,'+ شهر'],[90,'+ 3 شهور'],[180,'+ 6 شهور'],[365,'+ سنة'],[0,'🔓 مفتوح (من غير تاريخ)']].map(([d,l])=>`<button type="button" class="chipb" data-d="${d}">${l}</button>`).join('')}</div></div>
+  <label class="wide">صالح لحد<input id="lun" type="date" value="${esc(L.until||'')}"></label>
+  <div class="wide" id="lprev" style="padding:10px 12px;border-radius:10px;background:#e8f5e9;border:2px solid #2e7d32;font-weight:700"></div>
   <label class="wide">بيانات التواصل اللي بتظهر لما الصلاحية تخلص<input id="lct" value="${esc(L.contact||'')}"></label>
-  ${L.hasCode?'<label class="wide">كود مالك جديد (اختياري)<input id="lnc" type="password" placeholder="سيبه فاضي لو مش هتغيّره"></label>':''}
+  ${L.hasCode?PW('lnc','كود مالك جديد (اختياري — سيبه فاضي لو مش هتغيّره)',''):''}
   <button type="button" class="btn wide" id="lsv">💾 حفظ</button></div></div>`;
-  $('#lqk').onclick=e=>{const x=e.target.closest('.chipb');if(!x)return;const d=+x.dataset.d;if(!d){$('#lun').value='';return}const t0=today(),base=new Date(((L.until&&L.until>t0)?L.until:t0)+'T12:00:00');base.setDate(base.getDate()+d);$('#lun').value=base.toISOString().slice(0,10)};
-  $('#lsv').onclick=()=>{call('license',{code:($('#loc')||{}).value||'',setCode:($('#lnc')||{}).value||'',until:v('#lun'),contact:v('#lct')}).then(r=>{D.lic=r;toast('اتحفظ ✓');adminLoad()}).catch(e=>toast(e.message))};return}
+  const prev=()=>{const u=v('#lun'),dl=licDays(u),p=$('#lprev');if(!u){p.textContent='🔓 هيبقى مفتوح — من غير تاريخ انتهاء';p.style.background='#e3f2fd';p.style.borderColor='#1565c0';return}
+   p.textContent=dl<0?'⚠ التاريخ ده فات — البرنامج هيقف أول ما تحفظ!':'📅 هيبقى صالح لحد '+u+' — يعني '+dl+' يوم من النهارده';p.style.background=dl<0?'#ffebee':'#e8f5e9';p.style.borderColor=dl<0?'#c62828':'#2e7d32'};
+  b.querySelectorAll('[data-eye]').forEach(x=>x.onclick=()=>{const i=$('#'+x.dataset.eye);i.type=i.type==='password'?'text':'password';x.textContent=i.type==='password'?'👁 إظهار':'🙈 إخفاء'});
+  const mm=()=>{const m=$('#lncm');if(!m||!$('#lnc2'))return;const a=v('#lnc'),b2=v('#lnc2');m.textContent=!a&&!b2?'':a.length<4?'⚠ لازم 4 أرقام أو حروف أو أكتر':!b2?'اكتبه تاني تحت':a===b2?'✅ الكودين زي بعض':'❌ الكودين مش زي بعض';m.style.color=a.length>=4&&a===b2?'#2e7d32':'#c62828'};
+  ['#lnc','#lnc2'].forEach(k=>{if($(k))$(k).oninput=mm});
+  $('#lqk').onclick=e=>{const x=e.target.closest('.chipb');if(!x)return;$('#lqk').querySelectorAll('.chipb').forEach(y=>y.classList.toggle('on',y===x));const d=+x.dataset.d;if(!d)$('#lun').value='';else{const t0=today(),base=new Date(((L.until&&L.until>t0)?L.until:t0)+'T12:00:00');base.setDate(base.getDate()+d);$('#lun').value=base.toISOString().slice(0,10)}prev()};
+  $('#lun').oninput=()=>{$('#lqk').querySelectorAll('.chipb').forEach(y=>y.classList.remove('on'));prev()};prev();
+  $('#lsv').onclick=()=>{if(!L.hasCode){const a=v('#lnc');if(a.length<4)return toast('كود المالك لازم 4 أرقام أو حروف أو أكتر');if(a!==v('#lnc2'))return toast('الكودين مش زي بعض — اكتبهم تاني')}else if(!v('#loc'))return toast('اكتب كود المالك');
+   const u=v('#lun');if(u&&licDays(u)<0&&!window.confirm('التاريخ ده فات — البرنامج كله هيقف فورًا. متأكد؟'))return;
+   call('license',{code:($('#loc')||{}).value||'',setCode:($('#lnc')||{}).value||'',until:u,contact:v('#lct')}).then(r=>{D.lic=r;licLine();const dl=licDays(r.until);
+    modal('✅ اتحفظت الصلاحية',`<div class="wide" style="font-size:17px;line-height:1.9">${r.until?'📅 البرنامج صالح لحد <b>'+esc(r.until)+'</b><br>باقي <b>'+dl+'</b> يوم':'🔓 البرنامج <b>مفتوح</b> — من غير تاريخ انتهاء'}${!L.hasCode?'<br>🔑 واتعمل كود المالك — احفظه كويس':(v('#lnc')?'<br>🔑 واتغيّر كود المالك':'')}<br><small class="note">كل الروابط هتشوف ده فوق تحت اسم البرنامج.</small></div>`,()=>{},'تمام');adminLoad()}).catch(e=>toast(e.message))};return}
  if(AD.sheet==='upins'){b.innerHTML='<div class="card">جاري التحميل…</div>';let Q;try{Q=await call('upinsGet',{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
   const RLx={op:'🔧 المشغلين',asst:'🧑‍🔧 المساعدين',prod:'📦 مسؤولين الإنتاج',fore:'👷 رؤساء العمال',elec:'⚡ الكهربائيين',paddy:'🌾 مسؤولين البادي'};let only=!!Q.only;const BLK=Q.blocks||{roles:{},names:{}};BLK.roles=BLK.roles||{};BLK.names=BLK.names||{};const isB=(r,n)=>!!(BLK.names[r]||{})[n];
   const RLK={op:'🔧 المشغل',asst:'🧑‍🔧 المساعد',prod:'📦 الإنتاج',fore:'👷 رئيس العمال',elec:'⚡ الكهربائي',paddy:'🌾 البادي',view:'👁 المتابعة (الإدارة العليا)'};
