@@ -340,7 +340,7 @@ function login(msg){const fill=(names,personal)=>{const nm0=NAME||LS.get('lname'
  call('loginNames',{}).then(r=>{if(r&&r.names){LS.set('lnames',r);if($('#lf')&&!(($('#pin')||{}).value))fill(r.names,r.personal)}}).catch(()=>{})}
 async function start(){
  if(!PIN)return login();
- try{D=await call('init',{});}catch(e){if(e.net){D=LS.get('init',null);if(!D){$('#app').innerHTML='<div class="card note warn">مفيش اتصال بالإنترنت. جرّب تاني.</div>';return}toast('بدون اتصال — هتسجّل والبيانات هتتبعت لما النت يرجع')}else return}
+ try{D=await call('init',{});}catch(e){if(e.net){D=LS.get('init',null);if(!D){$('#app').innerHTML='<div class="card note warn">مفيش اتصال بالإنترنت. جرّب تاني.</div>';return}toast('بدون اتصال — هتسجّل والبيانات هتتبعت لما النت يرجع')}else{if(!e.auth&&!$('#expbox'))$('#app').innerHTML=`<div class="card note warn">⚠ ${esc(e.message||'حصلت مشكلة')}<br><button class="btn" style="margin-top:8px" onclick="location.reload()">🔄 جرّب تاني</button></div>`;return}}
  LS.set('init',D);
  if(D.epoch){const q0=queue.length+other.length;queue=queue.filter(e=>e.ts>=D.epoch);other=other.filter(e=>(e.data.ts||0)>=D.epoch);LS.set('queue',queue);LS.set('queue2',other);if(q0!==queue.length+other.length)toast('اتمسحت تسجيلات قديمة من فترة التجارب')}
  if(D.names&&D.names.length&&!NAME&&ROLE!=='master'&&!VIEW)return pickName();
@@ -782,19 +782,16 @@ function opHandDo(k,prev){const s=D.state||{},st=stNow(s),save=(type,lv,what,not
  const os=openSum(s),night=(D.cur||{}).shift==='ليلي'&&st!=='مقفول';
  modal('📤 تسليم الوردية',`<p class="wide" style="font-size:18px">المصنع: <b>${esc(st)}</b></p>${os?`<p class="note wide">الأعطال المفتوحة: ${esc(os)}</p>`:''}${night?'<div class="alertbar wide">⚠ الوردية الليلي لازم تتسلّم والمصنع مقفول — اقفل المصنع الأول لو مفيش أمر بالتشغيل.</div>':''}`+txt('n','ملاحظة للوردية الجاية (اختياري)','',1),()=>{save('تسليم وردية',st,os,v('#n'))},'سلّمت')}
 const PRK=[['r25','رقيق 25'],['r50','رقيق 50'],['g25','غليظ 25'],['g50','غليظ 50'],['m25','منه مفوضية 25'],['m50','منه مفوضية 50'],['ret50','ريتور مجنب 50'],['used50','ريتور اتشغل 50']],WSK=[['rb50','رباص 50'],['kh50','خولي الليزر 50'],['nt50','خولي نتوير 50']];
-const RETT=['رقيق 25','رقيق 50','غليظ 25','غليظ 50','مفوضية 25','مفوضية 50','رباص 50','خولي 50'];
+const RETT=['رقيق 25','رقيق 50','غليظ 25','غليظ 50','مفوضية 25','مفوضية 50','رباص 50','خولي الليزر 50','خولي نتوير 50','نخالة 50'];
 function prodView(){
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div><span id="chip" hidden></span><span id="since" hidden></span>
+ $('#app').innerHTML=`<div id="qn" style="text-align:center;margin-bottom:6px"></div>
  <div id="prcv"></div>
+ <div class="card" style="border:2px solid #2e7d32"><h2>📦 رصيد المصنع</h2><p class="note">الإنتاج اللي دخل + المرتجع − اللي طلع. لو الرصيد مش مظبوط اعمل جرد.</p><div id="stk"></div><button class="btn ghost" id="stkc" style="width:100%;margin-top:8px">📝 جرد (ظبط الرصيد بالعدد الفعلي)</button></div>
  <div class="card"><h2>↩ أرز مرتجع</h2><p class="note">أي أرز رجع للمصنع — بنوعه وعدد الشكاير.</p><button class="btn" id="retadd" style="width:100%">↩ إضافة أرز مرتجع</button><div id="retl"></div></div>
- <div class="card"><h2>⏱ أثناء الوردية</h2><div class="minis">
-  <button class="mini" data-a="retour"><span>♻</span>ريتور</button>
-  <button class="mini" data-a="muf"><span>🟡</span>مفوضية</button>
-  <button class="mini" data-a="defect"><span>🔍</span>أرز في الفاقد</button></div><div id="open" class="open"></div></div>
+ <div class="card" style="border:2px solid #1565c0"><h2>🚚 طالع من المصنع (مبيعات)</h2><p class="note">أي حاجة خرجت من المصنع: أرز، رباص، خولي، نخالة — بالنوع والعدد ورايحة لمين.</p><button class="btn" id="outadd" style="width:100%;background:#1565c0">🚚 تسجيل حاجة طالعة</button><div id="outl"></div></div>
  ${bagsCard()}
- <p class="note">إنت مسؤول الإنتاج: بتستلم إنتاج الوردية من المشغل وتطابقه، وبتسجل المخلفات (رباص، خولي الليزر، خولي نتوير، نخالة) والأرز المرتجع والشكاير الفاضية. تشغيل المصنع والأعطال والنقاط الحرجة مش عليك.</p>`;
- document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>OPA[b.dataset.a]());
- $('#retadd').onclick=retAdd;renderOpen();renderProdRecv();renderReturns();loadBags();
+ <p class="note">إنت مسؤول الإنتاج: بتستلم إنتاج الوردية من المشغل وتطابقه، وبتسجل المخلفات (رباص، خولي الليزر، خولي نتوير، نخالة)، والأرز المرتجع، واللي طالع من المصنع، والشكاير الفاضية.</p>`;
+ $('#retadd').onclick=retAdd;$('#outadd').onclick=outAdd;$('#stkc').onclick=stockCount;renderProdRecv();renderReturns();renderOuts();renderStock();loadBags();
 }
 function renderProdRecv(){const b=$('#prcv');if(!b)return;const L=D.prodPending||[];
  b.innerHTML=L.length?L.map(x=>`<div class="card" style="border:3px solid #b26a00"><h2>📥 إنتاج مستني استلامك</h2><p style="margin:0 0 6px"><b>وردية ${esc(x.shift)} — ${esc(x.day)}</b> · سجّله ${esc(x.by||'')}</p>
@@ -812,7 +809,28 @@ function prodRecvDo(id){const x=(D.prodPending||[]).find(y=>y.id===id);if(!x)ret
  document.querySelectorAll('[id^="pv_"][data-o]').forEach(e=>e.oninput=upd);upd()}
 function retAdd(){modal('↩ أرز مرتجع',`<div class="wide"><div class="lbl">النوع</div><div class="chips" data-for="rt_t">${RETT.map(t=>`<button type="button" class="chipb" data-v="${t}">${t}</button>`).join('')}</div><input id="rt_t" type="hidden"></div><label>عدد الشكاير<input id="rt_q" type="number" inputmode="numeric" min="1"></label><label>راجع من<input id="rt_f" placeholder="مثال: المخزن، عميل، السوق"></label><label class="wide">ملاحظة / السبب<input id="rt_n"></label>`,()=>{
   const t=v('#rt_t'),q=+v('#rt_q')||0;if(!t)return 'اختار النوع';if(q<=0)return 'اكتب عدد الشكاير';
-  pushEvent({type:'أرز مرتجع',mach:t,qty:q,cause:v('#rt_f'),note:v('#rt_n')});D.returns=[{at:NOW(),type:t,qty:q,from:v('#rt_f'),by:NAME,note:v('#rt_n')}].concat(D.returns||[]);setTimeout(renderReturns,50)},'↩ تسجيل')}
+  pushEvent({type:'أرز مرتجع',mach:t,qty:q,cause:v('#rt_f'),note:v('#rt_n')});stockAdj(t,q);D.returns=[{at:NOW(),type:t,qty:q,from:v('#rt_f'),by:NAME,note:v('#rt_n')}].concat(D.returns||[]);setTimeout(renderReturns,50)},'↩ تسجيل')}
+const stBal=t=>(((D.stock||{}).bal)||{})[t]||0;
+const stockTable=()=>{const T=(D.stock||{}).types||RETT,B=(D.stock||{}).bal||{},kg=t=>(/25$/.test(t)?25:50),wt=k=>{const x=Math.abs(k)>=1000?(k/1000).toLocaleString('en',{maximumFractionDigits:2})+' طن':Math.round(k).toLocaleString('en')+' كجم';return k<0?'−'+x.replace('-',''):x},cl=n=>n<0?'#c62828':n>0?'var(--g2)':'var(--mute)',cat=t=>t.replace(/\s*\d+$/,'');
+ const C={};T.forEach(t=>{const c=cat(t),q=B[t]||0;C[c]=C[c]||{q:0,w:0};C[c].q+=q;C[c].w+=q*kg(t)});const RICE=['رقيق','غليظ','مفوضية'],rw=RICE.reduce((a,c)=>a+((C[c]||{}).w||0),0),ww=Object.keys(C).filter(c=>RICE.indexOf(c)<0).reduce((a,c)=>a+C[c].w,0);
+ const row=(l,q,w,b)=>`<span${b?' style="font-weight:700"':''}>${esc(l)}</span><b style="color:${cl(q)};text-align:left">${q.toLocaleString('en')}</b><span style="color:${cl(w)};text-align:left${b?';font-weight:700':''}">${wt(w)}</span>`;
+ const H=t=>`<div style="grid-column:1/-1;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);font-weight:700;color:var(--g)">${t}</div>`,G0='display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:15px;align-items:center';
+ return `<div style="${G0}"><span style="color:var(--mute);font-size:13px">النوع</span><span style="color:var(--mute);font-size:13px">شكارة</span><span style="color:var(--mute);font-size:13px">الوزن</span>${T.map(t=>row(t,B[t]||0,(B[t]||0)*kg(t))).join('')}
+ ${H('إجمالي كل صنف')}${Object.keys(C).map(c=>row(c,C[c].q,C[c].w,1)).join('')}
+ ${H('الإجمالي')}<span style="font-weight:700">🌾 الأرز كله (رقيق + غليظ + مفوضية)</span><span></span><b style="color:${cl(rw)};font-size:17px;text-align:left">${wt(rw)}</b><span>المخلفات (رباص + خولي + نخالة)</span><span></span><b style="color:${cl(ww)};text-align:left">${wt(ww)}</b></div>`};
+function renderStock(){const b=$('#stk');if(b)b.innerHTML=stockTable()}
+function stockAdj(t,dq){D.stock=D.stock||{bal:{}};D.stock.bal=D.stock.bal||{};D.stock.bal[t]=(D.stock.bal[t]||0)+dq;renderStock()}
+function stockCount(){modal('📝 جرد رصيد',`<p class="note wide">اختار النوع واكتب العدد الموجود فعلًا في المصنع دلوقتي — الرصيد هيتظبط عليه.</p><div class="wide"><div class="lbl">النوع</div><div class="chips" data-for="sc_t">${RETT.map(t=>`<button type="button" class="chipb" data-v="${t}">${t}</button>`).join('')}</div><input id="sc_t" type="hidden"></div><p class="wide" id="scb" style="margin:0"></p><label>العدد الفعلي (شكارة)<input id="sc_q" type="number" inputmode="numeric" min="0"></label>`,()=>{
+  const t=v('#sc_t'),q=v('#sc_q');if(!t)return 'اختار النوع';if(q===''||+q<0)return 'اكتب العدد';
+  pushEvent({type:'جرد رصيد',mach:t,qty:+q});D.stock=D.stock||{bal:{}};D.stock.bal[t]=+q;setTimeout(renderStock,50)},'📝 حفظ الجرد');
+ $('#modal').addEventListener('click',()=>setTimeout(()=>{const t=v('#sc_t'),p=$('#scb');if(p)p.textContent=t?'الرصيد في البرنامج: '+stBal(t)+' شكارة':''},0))}
+function outAdd(){modal('🚚 طالع من المصنع',`<div class="wide"><div class="lbl">النوع</div><div class="chips" data-for="ot_t">${RETT.map(t=>`<button type="button" class="chipb" data-v="${t}">${t}</button>`).join('')}</div><input id="ot_t" type="hidden"></div><p class="wide" id="otb" style="margin:0;font-weight:700"></p><label>عدد الشكاير<input id="ot_q" type="number" inputmode="numeric" min="1"></label><label>رايح لمين<input id="ot_f" placeholder="العميل / التاجر / المخزن"></label><label class="wide">ملاحظة (رقم الإذن، العربية…)<input id="ot_n"></label>`,()=>{
+  const t=v('#ot_t'),q=+v('#ot_q')||0;if(!t)return 'اختار النوع';if(q<=0)return 'اكتب عدد الشكاير';
+  if(q>stBal(t)&&!window.confirm('الرصيد في البرنامج '+stBal(t)+' شكارة بس، وإنت مطلّع '+q+'. تكمل؟ (لو الرصيد مش مظبوط اعمل جرد)'))return false;
+  pushEvent({type:'خروج من المصنع',mach:t,qty:q,cause:v('#ot_f'),note:v('#ot_n')});D.outs=[{at:NOW(),type:t,qty:q,from:v('#ot_f'),by:NAME,note:v('#ot_n')}].concat(D.outs||[]);stockAdj(t,-q);setTimeout(renderOuts,50)},'🚚 تسجيل');
+ const ob=()=>{const t=v('#ot_t'),p=$('#otb'),q=+v('#ot_q')||0;if(!p)return;if(!t){p.textContent='';return}const b=stBal(t);p.textContent='📦 الرصيد: '+b+' شكارة'+(q?' ← بعد الخروج: '+(b-q):'');p.style.color=q>b?'#c62828':'var(--g2)'};
+ $('#modal').addEventListener('click',()=>setTimeout(ob,0));$('#ot_q').addEventListener('input',ob)}
+function renderOuts(){const b=$('#outl');if(!b)return;const L=(D.outs||[]).slice(0,8);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · لـ '+esc(r.from):''}${r.note?' · '+esc(r.note):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
 function renderReturns(){const b=$('#retl');if(!b)return;const L=(D.returns||[]).slice(0,6);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · من '+esc(r.from):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
 function opView(){
  $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div>${ROLE==='prod'?'':'<div id="pwbox"></div>'}
@@ -1113,9 +1131,12 @@ function live(s){
 }
 /* ---------- تبويبات شاشة المدير + «محتاج نظرة» ---------- */
 const LVT=[['now','🟢','الآن'],['ck','🔎','النقاط الحرجة'],['volt','🔌','الجهد'],['elec','⚡','الكهربائي'],['prod','📦','الإنتاج'],['crew','👷','العمال والنظافة'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
-function prodMasterHtml(){const L=D.prodRecv||[],R=(D.returns||[]).slice(0,5);if(!L.length&&!R.length)return '';
+function prodMasterHtml(){const L=D.prodRecv||[],R=(D.returns||[]).slice(0,5),O=D.outs||[];if(!L.length&&!R.length&&!O.length&&!D.stock)return '';
+ const td=today(),OT={};O.filter(r=>new Date(r.at).toISOString().slice(0,10)===td||NOW()-r.at<864e5).forEach(r=>OT[r.type]=(OT[r.type]||0)+r.qty);
  const st={pending:['⏳ مستني استلام','#b26a00'],ok:['✅ مطابق','#2e7d32'],diff:['⚠ فيه فرق','#c62828']};
  return `<div class="mhead">📦 استلام الإنتاج (مسؤول الإنتاج)</div>${L.map(x=>`<div class="prow ${x.status==='diff'?'late':x.status==='pending'?'soon':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>وردية ${esc(x.shift)} — ${esc(x.day)}</b><span style="color:${st[x.status][1]};font-weight:700;white-space:nowrap">${st[x.status][0]}</span></div><small style="display:block;color:var(--mute)">سجّله ${esc(x.by||'')}${x.recvBy?' · استلمه '+esc(x.recvBy)+' '+hm(x.recvAt):''}${x.bran?' · نخالة '+x.bran+' شكارة':''}</small>${x.status==='diff'&&x.diff?`<div style="color:#c62828;font-size:14px;margin-top:2px">${esc(x.diff)}</div>`:''}</div>`).join('')}
+ ${D.stock?`<div class="mhead">📦 رصيد المصنع (شكارة)</div><div class="prow">${stockTable()}</div>`:''}
+ ${O.length?`<div class="mhead">🚚 طالع من المصنع</div>${Object.keys(OT).length?`<div class="prow" style="background:#e3f2fd"><b>آخر 24 ساعة:</b> ${Object.keys(OT).map(k=>esc(k)+' <b>'+OT[k]+'</b>').join(' · ')}</div>`:''}${O.slice(0,6).map(r=>`<div class="prow" style="display:flex;justify-content:space-between"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · لـ '+esc(r.from):''} · ${esc(r.by||'')}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}`:''}
  ${R.length?`<div class="mhead">↩ أرز مرتجع (آخر 3 أيام)</div>${R.map(r=>`<div class="prow" style="display:flex;justify-content:space-between"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · من '+esc(r.from):''} · ${esc(r.by||'')}</span><small style="display:block;color:var(--mute)">${hm(r.at)}</small></div>`).join('')}`:''}
  ${VIEW?'':`<div style="margin-top:8px;font-size:14px">النخالة: <b>${D.huskBagsM?'بتتسجل شكاير 50 كجم':'بالمعادلة'}</b> <button type="button" class="btn sm ghost" id="hbt">${D.huskBagsM?'رجّعها للمعادلة':'خليها تتسجل شكاير'}</button></div>`}`}
 const LVN=Object.fromEntries(LVT.map(x=>[x[0],x[2]])),LVI=Object.fromEntries(LVT.map(x=>[x[0],x[1]])),LVK={ck:'ck',pw:'now',stop:'now',cr:'crew',sp:'crew',er:'elec',pm:'crew',pr:'prod'};
