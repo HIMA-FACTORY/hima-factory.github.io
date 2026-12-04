@@ -3,7 +3,7 @@
 <head>
 <!-- MillIndex — واجهة برنامج متابعة المصنع (تُرس) -->
 <title>تُرس — متابعة المصنع</title>
-<link rel="manifest" href="manifest.json">
+<script>(function(){var R=['master','op','asst','prod','fore','elec','paddy','view'],r=new URLSearchParams(location.search).get('role');if(R.indexOf(r)<0){try{r=localStorage.getItem('turs_role')}catch(e){}}var l=document.createElement('link');l.rel='manifest';l.href=R.indexOf(r)>=0?'manifest-'+r+'.json':'manifest.json';document.head.appendChild(l)})();</script>
 <meta name="theme-color" content="#1d4a35">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -61,6 +61,7 @@ th{color:var(--mute);font-weight:500;white-space:nowrap}td.n{text-align:end;whit
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
 .secret{-webkit-text-security:disc;text-security:disc}
+.prow{padding:7px 8px;border-bottom:1px solid var(--line);border-radius:8px;font-size:14px}.prow.late{background:#ffebee}.prow.soon{background:#fff8e1}
 .flash{animation:flash 1.1s ease 3;border-radius:10px}@keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(255,152,0,0)}50%{box-shadow:0 0 0 7px rgba(255,152,0,.9)}}
 .mlv{position:sticky;top:0;z-index:5;background:var(--bg,#f4f1ea);padding:6px 2px;margin-bottom:8px}.mlv button{white-space:nowrap}.mlv .bdg{font-style:normal;background:#c62828;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:5px;font-weight:700}
 .tabs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;min-height:40px}
@@ -347,7 +348,7 @@ async function start(){
  $('#hdr').innerHTML=`${ROLE!=='master'&&!VIEW?`<button class="btn sm ghost" id="mute" title="صوت التنبيه">${MUTE?'🔕':'🔔'}</button> `:''}<button class="btn sm ghost" id="out">خروج</button>`;
  if($('#mute'))$('#mute').onclick=()=>{MUTE=!MUTE;LS.set('mute',MUTE);$('#mute').textContent=MUTE?'🔕':'🔔';if(!MUTE)beep()};
  $('#out').onclick=()=>{PIN='';NAME='';LS.set('pin','');LS.set('name','');login()};
- ({op:opView,prod:opView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]();
+ ({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]();
  if(OPR||ROLE==='fore')setTimeout(showWarnings,500);setTimeout(showNudges,900);
 }
 function pickName(){
@@ -780,6 +781,39 @@ function opHandDo(k,prev){const s=D.state||{},st=stNow(s),save=(type,lv,what,not
  if(k==='diff'){modal('❌ استلمت الوردية مختلف',(prev?`<p class="note wide">اتسلّمت على إنها: <b>${esc(prev.level)}</b></p>`:'')+chips('as','لقيت المصنع',OPST)+txt('n','إيه الاختلاف؟ (لازم)','',1),()=>{if(!v('#as'))return 'اختار لقيت المصنع إزاي';if(!v('#n'))return 'اكتب الاختلاف';save('استلام وردية','مختلف — لقيته '+v('#as'),'',v('#n'))},'تسجيل');return}
  const os=openSum(s),night=(D.cur||{}).shift==='ليلي'&&st!=='مقفول';
  modal('📤 تسليم الوردية',`<p class="wide" style="font-size:18px">المصنع: <b>${esc(st)}</b></p>${os?`<p class="note wide">الأعطال المفتوحة: ${esc(os)}</p>`:''}${night?'<div class="alertbar wide">⚠ الوردية الليلي لازم تتسلّم والمصنع مقفول — اقفل المصنع الأول لو مفيش أمر بالتشغيل.</div>':''}`+txt('n','ملاحظة للوردية الجاية (اختياري)','',1),()=>{save('تسليم وردية',st,os,v('#n'))},'سلّمت')}
+const PRK=[['r25','رقيق 25'],['r50','رقيق 50'],['g25','غليظ 25'],['g50','غليظ 50'],['m25','منه مفوضية 25'],['m50','منه مفوضية 50'],['ret50','ريتور مجنب 50'],['used50','ريتور اتشغل 50']],WSK=[['rb50','رباص 50'],['kh50','خولي الليزر 50'],['nt50','خولي نتوير 50']];
+const RETT=['رقيق 25','رقيق 50','غليظ 25','غليظ 50','مفوضية 25','مفوضية 50','رباص 50','خولي 50'];
+function prodView(){
+ $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div><span id="chip" hidden></span><span id="since" hidden></span>
+ <div id="prcv"></div>
+ <div class="card"><h2>↩ أرز مرتجع</h2><p class="note">أي أرز رجع للمصنع — بنوعه وعدد الشكاير.</p><button class="btn" id="retadd" style="width:100%">↩ إضافة أرز مرتجع</button><div id="retl"></div></div>
+ <div class="card"><h2>⏱ أثناء الوردية</h2><div class="minis">
+  <button class="mini" data-a="retour"><span>♻</span>ريتور</button>
+  <button class="mini" data-a="muf"><span>🟡</span>مفوضية</button>
+  <button class="mini" data-a="defect"><span>🔍</span>أرز في الفاقد</button></div><div id="open" class="open"></div></div>
+ ${bagsCard()}
+ <p class="note">إنت مسؤول الإنتاج: بتستلم إنتاج الوردية من المشغل وتطابقه، وبتسجل المخلفات (رباص، خولي الليزر، خولي نتوير، نخالة) والأرز المرتجع والشكاير الفاضية. تشغيل المصنع والأعطال والنقاط الحرجة مش عليك.</p>`;
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>OPA[b.dataset.a]());
+ $('#retadd').onclick=retAdd;renderOpen();renderProdRecv();renderReturns();loadBags();
+}
+function renderProdRecv(){const b=$('#prcv');if(!b)return;const L=D.prodPending||[];
+ b.innerHTML=L.length?L.map(x=>`<div class="card" style="border:3px solid #b26a00"><h2>📥 إنتاج مستني استلامك</h2><p style="margin:0 0 6px"><b>وردية ${esc(x.shift)} — ${esc(x.day)}</b> · سجّله ${esc(x.by||'')}</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:15px">${PRK.filter(([k])=>x.vals[k]).map(([k,l])=>`<span>${l}</span><b>${x.vals[k]}</b>`).join('')||'<span class="note">مفيش إنتاج متسجل</span>'}</div>
+  <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:15px"><span style="grid-column:1/-1;color:var(--mute)">المخلفات</span>${WSK.map(([k,l])=>`<span>${l}</span><b>${x.vals[k]||0}</b>`).join('')}</div>
+  <button class="btn" data-rcv="${esc(x.id)}" style="width:100%;margin-top:10px">📥 استلام ومطابقة</button></div>`).join(''):'<div class="card" style="text-align:center;color:var(--g2)">✅ مفيش إنتاج مستني استلامك</div>';
+ b.querySelectorAll('[data-rcv]').forEach(x=>x.onclick=()=>prodRecvDo(x.dataset.rcv))}
+function prodRecvDo(id){const x=(D.prodPending||[]).find(y=>y.id===id);if(!x)return;const HB=!!D.huskBags;
+ const inp=([k,l])=>`<label>${l}<input id="pv_${k}" type="number" inputmode="numeric" min="0" value="${x.vals[k]||0}" data-o="${x.vals[k]||0}"></label>`;
+ modal('📥 استلام إنتاج وردية '+esc(x.shift),`<p class="note wide">دي الأرقام اللي سجّلها المشغل. لو العدد الفعلي مطابق سيبه زي ما هو، ولو فيه فرق اكتب العدد الصح — والفرق هيطلع للمدير.</p><div class="wide" style="font-weight:700">الإنتاج</div>${PRK.map(inp).join('')}<div class="wide" style="font-weight:700;margin-top:6px">المخلفات</div>${WSK.map(inp).join('')}${HB?'<label class="wide">نخالة (عدد شكاير 50 كجم)<input id="pv_bran" type="number" inputmode="numeric" min="0" placeholder="اكتب عدد شكاير النخالة"></label>':'<p class="note wide">النخالة بتتحسب بالمعادلة. لو عايزها تتسجل شكاير، المدير يشغّلها من تبويب 📦 الإنتاج.</p>'}<label class="wide">ملاحظة (اختياري)<input id="pv_note"></label><p class="wide" id="pvd" style="font-weight:700;margin:0"></p>`,()=>{
+  const vals={},diffs=[];PRK.concat(WSK).forEach(([k,l])=>{const e=$('#pv_'+k),nv=+e.value||0;vals[k]=nv;if(nv!==+e.dataset.o)diffs.push(l+': '+e.dataset.o+' ← '+nv)});
+  const br=HB?(+v('#pv_bran')||0):0;if(HB&&!br&&!window.confirm('مكتبتش النخالة — تكمل من غيرها؟'))return false;
+  call('prodRecv',{id,ok:!diffs.length,vals,bran:br,note:v('#pv_note')}).then(r=>{D.prodPending=r||[];renderProdRecv();toast(diffs.length?'اتسجل الاستلام ✓ والفرق طلع للمدير':'اتسجل الاستلام — مطابق ✓')}).catch(e=>toast(e.message));return true},'✅ تأكيد الاستلام');
+ const upd=()=>{const n=[...document.querySelectorAll('[id^="pv_"][data-o]')].filter(e=>(+e.value||0)!==+e.dataset.o).length;const p=$('#pvd');if(p){p.textContent=n?'⚠ فيه فرق في '+n+' بند — هيطلع للمدير':'✅ مطابق';p.style.color=n?'#c62828':'#2e7d32'}};
+ document.querySelectorAll('[id^="pv_"][data-o]').forEach(e=>e.oninput=upd);upd()}
+function retAdd(){modal('↩ أرز مرتجع',`<div class="wide"><div class="lbl">النوع</div><div class="chips" data-for="rt_t">${RETT.map(t=>`<button type="button" class="chipb" data-v="${t}">${t}</button>`).join('')}</div><input id="rt_t" type="hidden"></div><label>عدد الشكاير<input id="rt_q" type="number" inputmode="numeric" min="1"></label><label>راجع من<input id="rt_f" placeholder="مثال: المخزن، عميل، السوق"></label><label class="wide">ملاحظة / السبب<input id="rt_n"></label>`,()=>{
+  const t=v('#rt_t'),q=+v('#rt_q')||0;if(!t)return 'اختار النوع';if(q<=0)return 'اكتب عدد الشكاير';
+  pushEvent({type:'أرز مرتجع',mach:t,qty:q,cause:v('#rt_f'),note:v('#rt_n')});D.returns=[{at:NOW(),type:t,qty:q,from:v('#rt_f'),by:NAME,note:v('#rt_n')}].concat(D.returns||[]);setTimeout(renderReturns,50)},'↩ تسجيل')}
+function renderReturns(){const b=$('#retl');if(!b)return;const L=(D.returns||[]).slice(0,6);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · من '+esc(r.from):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
 function opView(){
  $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div>${ROLE==='prod'?'':'<div id="pwbox"></div>'}
  ${checksCard()}
@@ -820,8 +854,8 @@ function renderOpen(){if($('#ophand'))setTimeout(renderOpHand,0);
  if($('#chk'))renderChecks();
  if($('#pwbox'))renderPower();
  const op=$('#open');if(!op)return;
- op.innerHTML=(s.open||[]).filter(o=>opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type)).map((o,i)=>`<div><span><b>${esc(o.type)}</b>${o.mach?' · '+esc(o.mach):''}${o.cause?' · '+esc(o.cause):''} · من ${hm(o.since)}</span><button class="btn sm" data-end="${i}">${esc(PAIR[o.type])}</button></div>`).join('');
- const list=(s.open||[]).filter(o=>opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type));
+ op.innerHTML=(s.open||[]).filter(o=>ROLE==='prod'?['بداية ريتور','بداية مفوضية'].includes(o.type):(opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type))).map((o,i)=>`<div><span><b>${esc(o.type)}</b>${o.mach?' · '+esc(o.mach):''}${o.cause?' · '+esc(o.cause):''} · من ${hm(o.since)}</span><button class="btn sm" data-end="${i}">${esc(PAIR[o.type])}</button></div>`).join('');
+ const list=(s.open||[]).filter(o=>ROLE==='prod'?['بداية ريتور','بداية مفوضية'].includes(o.type):(opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type)));
  op.querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>endOpen(list[+b.dataset.end]));
 }
 function endOpen(o){
@@ -1062,7 +1096,7 @@ function live(s){
   const wr=w?(()=>{const lr=w.reads[w.reads.length-1];return `<div class="mrow" data-due="${(lr?lr.at:w.from)+(W.every||10)*60000}"><span class="mside">⚡ بعد ${esc(w.why)}</span><span class="mclock">—</span><span class="mlast ${lr?(/طبيعي/.test(lr.level)?'good':'bad'):''}">${lr?esc(lr.level)+(lr.v?' <bdi dir="ltr">'+esc(lr.v)+' V</bdi>':'')+' · من '+ago(lr.at)+' · '+w.reads.length+' قراءة':'لسه محدش قرا — من '+ago(w.from)}</span></div>`})():'';
   const rr=ER.map(c=>{const L=LE[c.name],due=(L?L.at:((D.cur||{}).from||NOW()))+c.every*60000;return `<div class="mrow" data-due="${due}"><span class="mside">${esc(c.name)}</span><span class="mclock">—</span><span class="mlast ${lc(L&&L.level)}">${L?esc(L.level)+' · من '+ago(L.at)+(L.by?' · '+esc(L.by):''):'لسه'}</span></div>`}).join('');
   return `<div class="mhead">⚡ نقاط الكهربائي الحرجة</div><div class="mck"><div class="mckt" style="grid-column:1/-1"><b>الكهربائي</b>${wr}${rr}</div></div>`})()}
- </section><section data-lv="crew"><div class="mtiles">
+ </section><section data-lv="prod">${prodMasterHtml()}</section><section data-lv="crew"><div class="mtiles">
   ${pad?`<div class="mtile"><small>🌾 البادي ${sameShift(pad)?NUM(pad.n):''}</small><b class="${/مليانة/.test(pad.st)?'good':/إهمال/.test(pad.st)?'bad':/فاضية/.test(pad.st)?'warn':''}">${esc(pad.st)}</b><small>${esc(pad.by||'')} · من ${ago(pad.at)}</small></div>`:''}
   ${I&&I.due?`<div class="mtile"><small>🧹 تنظيف الحاسي (${esc(I.cur.shift||'')})</small>${I.done?`<b class="${/^تم/.test(I.done.st)?'good':'bad'}">${/^تم/.test(I.done.st)?'✅ اتنضفت':'⚠ ما اتنضفتش'}</b><small>${esc(I.done.by||'')} · ${hm(I.done.at)}</small>`:'<b class="warn">لسه</b>'}</div>`:''}
   ${(D.crew||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>👷 أقسام العمال (آخر متابعة لرئيس العمال)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.crew.map(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L),due=Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000,late=NOW()>due;
@@ -1078,19 +1112,26 @@ function live(s){
  tickMaster();renderLV();
 }
 /* ---------- تبويبات شاشة المدير + «محتاج نظرة» ---------- */
-const LVT=[['now','🟢','الآن'],['ck','🔎','النقاط الحرجة'],['volt','🔌','الجهد'],['elec','⚡','الكهربائي'],['crew','👷','العمال والنظافة'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
-const LVN=Object.fromEntries(LVT.map(x=>[x[0],x[2]])),LVI=Object.fromEntries(LVT.map(x=>[x[0],x[1]])),LVK={ck:'ck',pw:'now',stop:'now',cr:'crew',sp:'crew',er:'elec',pm:'crew'};
+const LVT=[['now','🟢','الآن'],['ck','🔎','النقاط الحرجة'],['volt','🔌','الجهد'],['elec','⚡','الكهربائي'],['prod','📦','الإنتاج'],['crew','👷','العمال والنظافة'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
+function prodMasterHtml(){const L=D.prodRecv||[],R=(D.returns||[]).slice(0,5);if(!L.length&&!R.length)return '';
+ const st={pending:['⏳ مستني استلام','#b26a00'],ok:['✅ مطابق','#2e7d32'],diff:['⚠ فيه فرق','#c62828']};
+ return `<div class="mhead">📦 استلام الإنتاج (مسؤول الإنتاج)</div>${L.map(x=>`<div class="prow ${x.status==='diff'?'late':x.status==='pending'?'soon':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>وردية ${esc(x.shift)} — ${esc(x.day)}</b><span style="color:${st[x.status][1]};font-weight:700;white-space:nowrap">${st[x.status][0]}</span></div><small style="display:block;color:var(--mute)">سجّله ${esc(x.by||'')}${x.recvBy?' · استلمه '+esc(x.recvBy)+' '+hm(x.recvAt):''}${x.bran?' · نخالة '+x.bran+' شكارة':''}</small>${x.status==='diff'&&x.diff?`<div style="color:#c62828;font-size:14px;margin-top:2px">${esc(x.diff)}</div>`:''}</div>`).join('')}
+ ${R.length?`<div class="mhead">↩ أرز مرتجع (آخر 3 أيام)</div>${R.map(r=>`<div class="prow" style="display:flex;justify-content:space-between"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · من '+esc(r.from):''} · ${esc(r.by||'')}</span><small style="display:block;color:var(--mute)">${hm(r.at)}</small></div>`).join('')}`:''}
+ ${VIEW?'':`<div style="margin-top:8px;font-size:14px">النخالة: <b>${D.huskBagsM?'بتتسجل شكاير 50 كجم':'بالمعادلة'}</b> <button type="button" class="btn sm ghost" id="hbt">${D.huskBagsM?'رجّعها للمعادلة':'خليها تتسجل شكاير'}</button></div>`}`}
+const LVN=Object.fromEntries(LVT.map(x=>[x[0],x[2]])),LVI=Object.fromEntries(LVT.map(x=>[x[0],x[1]])),LVK={ck:'ck',pw:'now',stop:'now',cr:'crew',sp:'crew',er:'elec',pm:'crew',pr:'prod'};
 const lvOf=k=>LVK[String(k).split('|')[0]]||'now';
 function lookItems(){const I=needIssues().filter(x=>!silenced(x.key)).map(x=>({t:(RLBL[x.role]||'')+': '+x.t,lv:lvOf(x.key),key:x.key,late:1}));
  const vs=document.querySelectorAll('#live section[data-lv="volt"] .mrow.late').length,vb=document.querySelectorAll('#live section[data-lv="volt"] .mlast.bad').length;
  if(vs)I.push({t:'🔌 '+vs+' قراءة جهد متأخرة',lv:'volt',key:'vlate',late:1});if(vb)I.push({t:'🔌 '+vb+' قراءة جهد برّه الطبيعي',lv:'volt',key:'vbad'});
+ (D.prodRecv||[]).forEach(x=>{if(x.status==='diff'&&NOW()-x.recvAt<864e5)I.push({t:'📦 فرق في استلام إنتاج وردية '+x.shift+' — '+x.diff,lv:'prod',key:'pr|'+x.id,late:1});else if(x.status==='pending'&&x.at&&NOW()-x.at>2*3600000)I.push({t:'📦 إنتاج وردية '+x.shift+' '+x.day+' لسه ماتستلمش',lv:'prod',key:'pr|'+x.id})});
  const A=Object.keys(D.absent||{}).length;if(A)I.push({t:'👥 '+A+' غايب في الوردية دي — نقاطهم مع البدلاء',lv:'abs'});
  return I}
-function lvCounts(){const c={};document.querySelectorAll('#live section[data-lv]').forEach(x=>{c[x.dataset.lv]=x.querySelectorAll('.mrow.late').length});
+function lvCounts(){const c={};document.querySelectorAll('#live section[data-lv]').forEach(x=>{c[x.dataset.lv]=x.querySelectorAll('.mrow.late,.prow.late').length});
  needIssues().filter(x=>!silenced(x.key)).forEach(x=>{const k=lvOf(x.key);if(k==='crew'||k==='now')c[k]=(c[k]||0)+1});c.abs=Object.keys(D.absent||{}).length;return c}
 let LVSIG='';
 function renderLV(){const bar=$('#lvbar');if(!bar||!$('#live'))return;
  if(!P.lv){const I=lookItems();P.lv=I.length?I[0].lv:'now'}
+ if($('#hbt'))$('#hbt').onclick=()=>{const on=!D.huskBagsM;call('setSettings',{vals:{husk_bags:on?'on':'off'}}).then(()=>{D.huskBagsM=on;toast(on?'النخالة هتتسجل شكاير ✓ — والوردية اللي نخالتها اتسجلت هتتحسب بالمعلوم':'النخالة رجعت للمعادلة ✓');live(D.state)}).catch(e=>toast(e.message))};
  const nw=document.querySelector('#live section[data-lv="now"]');if(nw&&!nw.textContent.trim())nw.innerHTML='<p class="note" style="text-align:center;margin:6px 0">✅ مفيش أعطال أو وقفات مفتوحة دلوقتي — التفاصيل في باقي التبويبات</p>';
  const has=k=>k==='rep'||k==='abs'||(()=>{const x=document.querySelector('#live section[data-lv="'+k+'"]');return x&&x.textContent.trim().length>0})();
  const T=LVT.filter(([k])=>has(k));if(!T.some(x=>x[0]===P.lv))P.lv='now';const C=lvCounts(),sig=P.lv+JSON.stringify(C)+T.length;
@@ -1111,7 +1152,7 @@ function renderLook(){const b=$('#look');if(!b||!D)return;const L=lookItems();
  b.innerHTML=L.length?`<div class="card" style="border:2px solid #b26a00;padding:10px;margin-bottom:8px"><h2 style="margin:0 0 6px;font-size:16px">👀 محتاج نظرة دلوقتي <small style="color:var(--mute)">(${L.length}) — دوس عشان تروح له</small></h2>${L.slice(0,4).map(x=>`<button type="button" class="todo ${x.late?'late':'soon'}" data-lk="${x.lv}" data-lkey="${esc(x.key||'')}" style="padding:7px 10px;font-size:14px;margin-top:4px"><b style="font-weight:600">${esc(x.t)}</b><span>${LVI[x.lv]||''} ←</span></button>`).join('')}${L.length>4?`<button type="button" class="btn ghost sm" id="lkall" style="width:100%;margin-top:6px">و${L.length-4} كمان — اعرض الكل</button>`:''}</div>`:'<div class="card" style="padding:8px;margin-bottom:8px;text-align:center;color:var(--g2)">✅ مفيش حاجة محتاجة نظرة دلوقتي</div>';
  b.querySelectorAll('[data-lk]').forEach(x=>x.onclick=()=>goLook(x.dataset.lk,x.dataset.lkey));if($('#lkall'))$('#lkall').onclick=needsModal}
 setInterval(()=>{if($('#lvbar'))renderLV()},5000);
-function tickMaster(){document.querySelectorAll('#live .mrow').forEach(r=>{const due=+r.dataset.due,c=r.querySelector('.mclock');if(!due){c.textContent='—';r.classList.remove('late','soon','ok');return}
+function tickMaster(){document.querySelectorAll('#live .mrow').forEach(r=>{const due=+r.dataset.due,c=r.querySelector('.mclock');if(!c)return;if(!due){c.textContent='—';r.classList.remove('late','soon','ok');return}
  const left=due-NOW();c.textContent=(left<0?'+':'')+mmss(left);r.classList.remove('late','soon','ok');r.classList.add(left<0?'late':left<=600000?'soon':'ok')})}
 setInterval(()=>{if($('#live'))tickMaster()},1000);
 async function load(){const pr=$('#prange');if(pr)pr.textContent=(P.from===P.to?P.from:P.from+' ← '+P.to)+(P.shift&&P.shift!=='الكل'?' · '+P.shift:'');$('#rep').innerHTML='<div class="card">جاري الحساب…</div>';try{R=await call('report',{from:P.from,to:P.to});render()}catch(e){$('#rep').innerHTML=`<div class="card note warn">${e.net?'مفيش اتصال':esc(e.message)}</div>`}}
