@@ -1,7 +1,7 @@
 {
  "id": "turs-asst",
- "name": "تُرس — المساعد",
- "short_name": "المساعد",
+ "name": "تُرس — مشغل 2 / 3",
+ "short_name": "مشغل 2 / 3",
  "lang": "ar",
  "dir": "rtl",
  "start_url": "./?role=asst",
