@@ -12,6 +12,31 @@
 <title>تسجيل الحضور والانصراف</title>
 <script src="config.js"></script>
 <script>
+/* 🚚 (1) الموقع القديم: لو config فيه MOVE_TO → يحوّل للموقع الموحّد ومعاه بصمة الجهاز (علشان قفل الأجهزة مايرفضوش) */
+(function(){
+  try{
+    var to=window.MOVE_TO; if(!to||location.href.indexOf(to.split('?')[0])===0) return;
+    var q=[]; try{ q=JSON.parse(localStorage.getItem('att_offline_queue_v1')||'[]')||[]; }catch(e){}
+    if(q.length) return;   // فيه تسجيلات لسه ماترفعتش من الجهاز ده → نستنى لحد ما تترفع، وبعدين ننقل المرة الجاية
+    var src=new URLSearchParams('?'+(location.search||'').slice(1).replace(/\?/g,'&')), out=new URLSearchParams();
+    src.forEach(function(v,k){ if(k!=='c'&&k!=='did') out.set(k,v); });
+    var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+    if(!out.has('view')&&!out.has('name')&&standalone){ try{ var st=JSON.parse(localStorage.getItem('somaya_params_v1')||'null'); if(st){ if(st.view) out.set('view',st.view); if(st.name) out.set('name',st.name); } }catch(e){} }
+    var did=localStorage.getItem('attendance_device_id_v1')||''; if(did) out.set('did',did);
+    var qs=out.toString(); location.replace(to+(qs?(to.indexOf('?')===-1?'?':'&')+qs:''));
+    document.write('<div style="font-family:Tahoma;text-align:center;margin-top:40vh">⏳ بننقلك للرابط الجديد…</div>');
+  }catch(e){}
+})();
+/* 🚚 (2) الموقع الجديد: ياخد بصمة الجهاز اللي جاية من الموقع القديم مرة واحدة، ويشيلها من الرابط */
+(function(){
+  try{
+    var s0=(location.search||'').slice(1).replace(/\?/g,'&'), u=new URLSearchParams('?'+s0), did=u.get('did')||'';
+    if(!u.has('did')) return;
+    if(/^dev-[\w-]{6,80}$/.test(did)) localStorage.setItem('attendance_device_id_v1',did);
+    u.delete('did'); var qs=u.toString();
+    history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
+  }catch(e){}
+})();
 /* المعاملات (الاسم/الرابط) بتتحفظ، لأن أيقونة الشاشة الرئيسية بتفتح من غير ?name= */
 var PARAMS_KEY_='somaya_params_v1';
 var QS_=(function(){ var s=location.search||''; if(s.length>1){ s='?'+s.slice(1).replace(/\?/g,'&'); } return new URLSearchParams(s); })();
