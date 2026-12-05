@@ -83,6 +83,8 @@ th{color:var(--mute);font-weight:500;white-space:nowrap}td.n{text-align:end;whit
 /* ===== تنسيق مريح للعين ===== */
 [hidden]{display:none!important}
 .whonm{font-size:18px;font-weight:800}
+.frow{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.5}.frow.new{background:#fff8e1}.frow .ft{flex:none;font-weight:800;color:#1565c0;min-width:44px;direction:ltr}
+.lnk{border:0;background:none;padding:0;color:#1565c0;font-weight:800;font-size:15px;text-decoration:underline;cursor:pointer}
 .licbar{padding:10px 14px;font-size:14.5px;line-height:1.6;color:#fff}.licbar.red{background:#c62828}.licbar.off{background:#e65100}.licbar.trial{background:#1565c0}
 .lnames{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:6px}.lnb{display:flex;align-items:center;gap:8px;min-height:56px;border:2px solid var(--line);background:#fff;border-radius:12px;padding:6px 10px;font-size:16px;font-weight:700;color:var(--ink);text-align:start}.lnb i{flex:none;width:34px;height:34px;border-radius:50%;background:#e3eefb;color:#1565c0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px}.lnb.on{border-color:var(--g2);background:#e8f5e9}.lnb.on i{background:var(--g2);color:#fff}
 .kpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpad button{min-height:58px;font-size:24px;font-weight:700;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}.kpad button.ok{background:var(--g2);color:#fff}.todo.gray{background:#546e7a}
@@ -202,7 +204,7 @@ input,select,textarea{min-height:42px;padding:8px 10px}
 </style>
 </head>
 <body>
-<header><div><h1 id="ttl">مصنع الأرز</h1><small id="who"></small><small id="licln" style="display:block;opacity:.9;font-size:11.5px"></small></div><div id="hdr" class="noprint"></div></header><div id="licbar"></div>
+<header><div><h1 id="ttl">مصنع الأرز</h1><small id="who"></small><small id="licln" style="display:block;opacity:.9;font-size:11.5px"></small><small id="upd" style="display:block;opacity:.9;font-size:11.5px"></small></div><div id="hdr" class="noprint"></div></header><div id="licbar"></div>
 <main id="app"><div class="card">جاري التحميل…</div></main>
 <div id="modal"></div>
 <script>
@@ -315,18 +317,23 @@ function call0(action,data){return new Promise((ok,no)=>{const req={role:ROLE,pi
  fetch(API_URL,{method:'POST',body:JSON.stringify(req),redirect:'follow',signal:ac?ac.signal:undefined}).then(x=>x.json()).then(r=>{clearTimeout(tm);H(r)}).catch(()=>{clearTimeout(tm);NE()})})}
 /* ---------- رسالة «شكراً، اتسجل» + حالة الإرسال للمدير ---------- */
 let sentT=0;
+/* كارت «اتسجل» صغير وبيختفي بعد ثانيتين (المدير يقدر يغيّرها: sent_secs) — والتراجع بقى زرار صغير فوق لمدة دقيقة */
+const SENT_MS=()=>Math.max(1,+(D&&D.sentSecs)||2)*1000,TOM=()=>ROLE==='master'||VIEW?'':' للمدير';
 function sentCard(msg){
  let c=$('#sentbox');if(!c){c=document.createElement('div');c.id='sentbox';c.onclick=()=>c.remove();document.body.appendChild(c)}
  const U=Date.now()-LASTAT<3000&&LASTC.length&&ROLE!=='master';
- c.innerHTML=`<b>✅ ${esc(msg||'شكراً، اتسجل')}</b><small id="sentst"></small>${U?'<button type="button" id="undo" class="btn sm ghost" style="margin-top:6px;background:#fff">↩ تراجع (داست غلط)</button>':''}`;c.className='show';sentStatus();
- if(U){const cids=LASTC.slice();$('#undo').onclick=ev=>{ev.stopPropagation();undoLast(cids)}}
- clearTimeout(sentT);sentT=setTimeout(()=>{const x=$('#sentbox');if(x)x.remove()},U?60000:6000);
+ c.innerHTML=`<b>✅ ${esc(msg||'شكراً، اتسجل')}</b><small id="sentst"></small>`;c.className='show';sentStatus();
+ if(U){window.__undo={cids:LASTC.slice(),until:Date.now()+60000};undoChip()}
+ clearTimeout(sentT);sentT=setTimeout(()=>{const x=$('#sentbox');if(x)x.remove()},Math.max(SENT_MS(),2500));
 }
+function undoChip(){const e=$('#uc');if(!e)return;const u=window.__undo;if(!u||Date.now()>u.until){e.innerHTML='';return}
+ if(!$('#ucb')){e.innerHTML='<button type="button" id="ucb" class="btn sm ghost" style="background:#fff3e0;color:#b26a00;border-color:#b26a00">↩ تراجع</button>';$('#ucb').onclick=()=>{const x=window.__undo;window.__undo=null;e.innerHTML='';if(x)undoLast(x.cids)}}}
+setInterval(undoChip,1000);
 function sentStatus(){const st=$('#sentst');if(!st)return;const n=(typeof queue!=='undefined'?queue.length:0)+PENDING;
- if(n&&(NETFAIL||!navigator.onLine)){st.textContent='📴 مفيش نت — اتحفظ على الموبايل، وهيتبعت للمدير لوحده أول ما النت يرجع';st.className='off'}
- else if(n){st.textContent='⏳ بيتبعت للمدير…';st.className='wait'}
- else{st.textContent='✓ وصل للمدير';st.className='ok';clearTimeout(sentT);sentT=setTimeout(()=>{const x=$('#sentbox');if(x)x.remove()},$('#undo')?60000:1800)}}
-async function undoLast(cids){const box=$('#sentbox');if(box)box.innerHTML='<b>⏳ بيتلغي…</b>';
+ if(n&&(NETFAIL||!navigator.onLine)){st.textContent='📴 مفيش نت — اتحفظ على الموبايل، وهيتبعت'+TOM()+' لوحده أول ما النت يرجع';st.className='off'}
+ else if(n){st.textContent=TOM()?'⏳ بيتبعت للمدير…':'⏳ بيتسجل…';st.className='wait'}
+ else{st.textContent=TOM()?'✓ وصل للمدير':'✓ اتسجل';st.className='ok';clearTimeout(sentT);sentT=setTimeout(()=>{const x=$('#sentbox');if(x)x.remove()},SENT_MS())}}
+async function undoLast(cids){let box=$('#sentbox');if(!box){sentCard('⏳ بيتلغي…');box=$('#sentbox')}if(box)box.innerHTML='<b>⏳ بيتلغي…</b>';
  const local=cids.every(c=>queue.some(e=>e.cid===c));queue=queue.filter(e=>!cids.includes(e.cid));LS.set('queue',queue);
  if(local){if(box)box.remove();toast('اتلغى التسجيل ✓ (ما كانش اتبعت لسه)');start();return}
  try{const r=await call('undo',{cids});const d=await call('init',{});D=d;LS.set('init',D);if(box)box.remove();toast(r&&r.removed>0?'اتلغى التسجيل ✓':'اتلغى ✓ — ولو كان لسه في الطريق مش هيتسجل');start()}
@@ -373,7 +380,7 @@ async function start(){
  if(D.names&&D.names.length&&!NAME&&ROLE!=='master'&&!VIEW)return pickName();
  $('#who').innerHTML=(VIEW?'👁 مشاهدة فقط · ':'')+(NAME?'<b class="whonm">'+esc(NAME)+'</b> · ':'')+'وردية '+(D.cur?D.cur.shift:'');licLine();
  if(ROLE!=='master'&&!VIEW&&D.cur){const k=D.cur.day+'|'+D.cur.shift;if(!LS.get('lshift',''))LS.set('lshift',k);LS.set('lsat',LS.get('lsat',0)||Date.now())}
- $('#hdr').innerHTML=`${ROLE!=='master'&&!VIEW?`<button class="btn sm ghost" id="mute" title="صوت التنبيه">${muteLbl()}</button> `:''}<span id="qc"></span><button class="btn sm ghost" id="out" style="margin-inline-start:14px">خروج</button>`;qchip();
+ $('#hdr').innerHTML=`${ROLE!=='master'&&!VIEW?`<button class="btn sm ghost" id="mute" title="صوت التنبيه">${muteLbl()}</button> `:''} <span id="uc"></span><span id="qc"></span><button class="btn sm ghost" id="out" style="margin-inline-start:14px">خروج</button>`;qchip();
  if($('#mute'))$('#mute').onclick=()=>{if(muted()){LS.set('muteTo',0)}else{LS.set('muteTo',Date.now()+30*60000);LS.set('muteSh',D.cur?D.cur.day+'|'+D.cur.shift:'')}$('#mute').textContent=muteLbl();if(!muted())beep();else toast('🔕 الصوت مقفول نص ساعة بس — وبيرجع لوحده')};
  $('#out').onclick=()=>{const q=queue.length+other.length;if(q)return toast('عندك '+q+' تسجيل لسه ما اتبعتش — استنى النت يرجع الأول');logout()};
  renderRole();
@@ -404,7 +411,8 @@ async function flush(){
  if(flushing||!queue.length||!PIN)return;flushing=true;
  const np=queue.filter(e=>!e.photo),batch=np.length?np.slice(0,10):queue.slice(0,1); /* التسجيلات من غير صور الأول (10 مع بعض)، والصور واحدة واحدة */
  try{const r=await call('events',{list:batch.map(e=>Object.assign({},e,{offline:NOW()-e.ts>60000,fails:undefined}))});
-  NETFAIL=0;queue=queue.filter(e=>!batch.some(b=>b.cid===e.cid));LS.set('queue',queue);netChanged();if(r&&r.state&&!queue.length){D.state=r.state;LS.set('init',D)}renderOpen()}
+  NETFAIL=0;queue=queue.filter(e=>!batch.some(b=>b.cid===e.cid));LS.set('queue',queue);netChanged();
+  if(r&&r.rejected){toast('⚠ '+r.rejected+' تسجيل لحالة المصنع اترفض: '+(r.holder==='asst'?'مشغل 2/3':'المشغل الأساسي')+' هو اللي ماسك المصنع');call('init',{}).then(d=>{D=d;LS.set('init',D);if(!$('#modal').firstChild)renderRole()}).catch(()=>{})}if(r&&r.state&&!queue.length){D.state=r.state;LS.set('init',D)}renderOpen()}
  catch(e){flushing=false;if(e.auth)return;
   if(!e.net){batch.forEach(b=>{const q=queue.find(x=>x.cid===b.cid);if(q)q.fails=(q.fails||0)+1});const bad=queue.filter(x=>(x.fails||0)>=5); /* اترفض 5 مرات: يتشال على جنب عشان ما يوقفش الباقي */
    if(bad.length){const st=LS.get('stuck',[]);LS.set('stuck',st.concat(bad).slice(-50));queue=queue.filter(x=>(x.fails||0)<5);toast('⚠ '+bad.length+' تسجيل اترفض من السيرفر واتشال على جنب — بلّغ المدير')}LS.set('queue',queue)}
@@ -724,8 +732,8 @@ function evObj(T){modal('✋ اعتراض على التقييم',chips('oi','ع�
 let pwVib=0;
 function pwStopInfo(st){st=st||{};const ev=(st.open||[]).find(o=>o.type==='حدث كهرباء');const stopped=st.line==='واقف'||st.line==='متوقف';
  const byCause=stopped&&/كهرباء|جهد/.test(st.stopCause||'');return{ev,stopped,active:stopped&&(byCause||(ev&&ev.effect==='وقّف المصنع')),back:stopped&&st.powerBack?st.powerBack:null}}
-/* متابعة الجهد وقت وقفة الكهرباء: المشغل والكهربائي ورئيس العمال كل واحد ليه ميعاده، بالتبادل (مش في نفس الوقت) */
-const PWR=[['op','🔧 المشغل',['المشغل','مسؤول الإنتاج']],['elec','⚡ الكهربائي',['الكهربائي']],['fore','👷 رئيس العمال',['رئيس العمال']]];
+/* متابعة الجهد وقت وقفة الكهرباء: المشغل ومشغل 2/3 والكهربائي كل واحد ليه ميعاده، بالتبادل (مش في نفس الوقت) */
+const PWR=[['op','🔧 المشغل',['المشغل','مسؤول الإنتاج']],['asst','🧑‍🔧 مشغل 2/3',['مساعد المشغل']],['elec','⚡ الكهربائي',['الكهربائي']]];
 function pwSlots(st){const P0=pwStopInfo(st),R0=(D.pwRecheck||15)*60000,since=(P0.ev&&P0.ev.since)||st.since||NOW(),B=st.readBy||{};
  return PWR.map(([k,l,names],i)=>{let last=null;names.forEach(n=>{const x=B[n];if(x&&x.at>=since&&(!last||x.at>last.at))last=x});return{k,l,last,due:last?last.at+R0:since+(i+1)*R0/3}})}
 function renderPower(){
@@ -780,7 +788,7 @@ setInterval(()=>{if($('#clean'))renderClean()},60000);
 let FT=LS.get('ftab','run');
 function foreView(){
  const T=[['run','⏱','المتابعات'],['clean','🧹','النظافة والبادي'],['elec','⚡','الكهرباء'],['more','⭐','الشكاير وتقييمي']];
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div><div id="pwbox"></div><div id="todo"></div>
+ $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div><div id="todo"></div>
  <div class="tabs" id="ftabs" style="position:sticky;top:0;z-index:15;background:var(--bg);padding:6px 0">${T.map(([k,i,l])=>`<button type="button" data-ft="${k}" class="${FT===k?'on':''}">${i} ${l}</button>`).join('')}</div>
  <section data-fs="run">${checksCard()}${crewCard()}${spotsCard()}</section>
  <section data-fs="clean">${handCard()}${paddyCard()}${cleanCard()}</section>
@@ -872,7 +880,8 @@ function outAdd(){modal('🚚 طالع من المصنع',`<div class="wide"><di
 function renderOuts(){const b=$('#outl');if(!b)return;const L=(D.outs||[]).slice(0,8);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · لـ '+esc(r.from):''}${r.note?' · '+esc(r.note):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
 function renderReturns(){const b=$('#retl');if(!b)return;const L=(D.returns||[]).slice(0,6);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · من '+esc(r.from):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
 function opView(){
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div><div id="todo"></div>${ROLE==='asst'?toolsCard():''}${ROLE==='prod'?'':'<div id="pwbox"></div>'}
+ if(ROLE==='op'&&!isHolder())return opLimitedView();
+ $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div><div id="todo"></div>${ctrlCard()}${ROLE==='asst'?toolsCard():''}${ROLE==='prod'?'':'<div id="pwbox"></div>'}
  ${checksCard()}
  ${ROLE==='prod'?'':voltCard()}${pmCard()}
  <div class="card"><h2>حالة المصنع</h2><div id="main" class="stgrid"></div><div id="open" class="open"></div></div>
@@ -889,7 +898,7 @@ function opView(){
   <button class="mini" data-a="meter"><span>🔢</span>عداد الكهرباء (لو الكهربائي مش موجود)</button>
   <button class="mini end" data-a="end"><span>📋</span>إنتاج آخر الوردية</button></div></div>${bagsCard()}${myEvalCard()}`;
  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>OPA[b.dataset.a]());
- renderOpen();renderChecks();renderVolt();renderRounds('pm');renderOpHand();renderTools();loadBags();loadMyEval();setTimeout(todo,1200);
+ wireCtrl();renderOpen();renderChecks();renderVolt();renderRounds('pm');renderOpHand();renderTools();loadBags();loadMyEval();setTimeout(todo,1200);
 }
 function renderOpen(){if($('#ophand'))setTimeout(renderOpHand,0);
  if(!$('#chip'))return;const s=D.state||{line:'متوقف',open:[]};
@@ -974,18 +983,28 @@ function toolsDo(t,val){const save=(what,note)=>{const ts=NOW(),cu=D.cur||{};pus
  PHOTO=null;if(!/نقص|عطل/.test(val)){save();return}
  modal('🧰 '+(t==='عدة استلام'?'استلمت العدة وفيها نقص أو عطل':'سلّمت العدة وفيها نقص أو عطل'),chips('tw','إيه الناقص أو العطلان؟',(D.tools||[]).concat(['حاجة تانية']),undefined,1)+txt('n','التفاصيل (إيه اللي حصل؟)','',1)+photoField(false),()=>{if(!v('#tw'))return 'اختار الناقص أو العطلان';if(!v('#n'))return 'اكتب التفاصيل';save(v('#tw'),v('#n'))},'تسجيل');wirePhoto()}
 /* ---------- رابط مساعد المشغل ---------- */
-function asstView(){const SO=!!D.asstState;if(SO)return opView();
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div><div id="todo"></div>${SO?'<div class="card"><h2>حالة المصنع</h2><div id="main" class="stgrid"></div><div id="open" class="open"></div></div>':''}${(D.checks||[]).some(c=>ckFor(c,SIDE))?checksCard():''}${voltCard()}${toolsCard()}${pmCard()}
- ${SO?'<div class="card"><h2>تسجيلات تانية</h2><div class="minis"><button class="mini" data-a="defect"><span>🔍</span>أرز في الفاقد</button><button class="mini" data-a="work"><span>🔧</span>حل بديل</button><button class="mini" data-a="retour"><span>♻</span>ريتور</button><button class="mini" data-a="muf"><span>🟡</span>مفوضية</button><button class="mini" data-a="comp"><span>🔁</span>كمبروسر</button><button class="mini" data-a="part"><span>🧩</span>رولات / طامات</button></div></div>':''}${myEvalCard()}
- <p class="note">إنت مشغل 2 / 3: بتتابع النقاط الحرجة والجهد في مواعيدها، وبتستلم وتسلّم عدة المصنع.${SO?' وبتسجل حالة المصنع والأعطال زي المشغل بالظبط (تسليم الوردية والإنتاج للمشغل).':' حالة المصنع (تشغيل ووقف وأعطال) بيسجلها المشغل.'}</p><span id="chip" hidden></span><span id="since" hidden></span>${SO?'':'<div id="open" hidden></div>'}`;
- if(SO)document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>OPA[b.dataset.a]());
- renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');loadMyEval();
+const isHolder=()=>!D.ctrl||D.ctrl.holder===ROLE;
+/* مين ماسك المصنع: كارت صغير عند المشغل ومشغل 2/3 */
+function ctrlCard(){const C=D.ctrl;if(!C||(ROLE!=='op'&&ROLE!=='asst')||VIEW)return '';const mine=C.holder===ROLE,who=C.holder==='asst'?'مشغل 2 / 3':'المشغل الأساسي';
+ let btn='';if(ROLE==='op'&&mine&&C.canHand)btn='<button type="button" class="btn ghost" id="ctlh" style="width:100%;margin-top:6px">🤝 سلّم التحكم لمشغل 2/3 (عندي ظرف)</button>';
+ if(C.hand&&(ROLE==='op'||(ROLE==='asst'&&mine)))btn='<button type="button" class="btn" id="ctlb" style="width:100%;margin-top:6px">↩ رجّع التحكم '+(ROLE==='op'?'ليا':'للمشغل')+'</button>';
+ return `<div class="card" style="padding:10px;border:2px solid ${mine?'#2e7d32':'#78909c'}"><b>🎛 ${mine?'إنت اللي ماسك المصنع دلوقتي':who+' هو اللي ماسك المصنع دلوقتي'}</b>${C.why?'<br><small style="color:#4a524c">'+esc(C.why)+'</small>':''}${mine?'':'<br><small style="color:#4a524c">تشغيل ووقف المصنع والأعطال بيسجلها هو بس — إنت كمّل فحوصاتك.</small>'}${btn}</div>`}
+function wireCtrl(){if($('#ctlh'))$('#ctlh').onclick=()=>modal('🤝 تسليم التحكم لمشغل 2/3',chips('chr','السبب',['ظرف طارئ','صلاة','أكل / راحة','بيصلّح عطل','تانية'],'ظرف طارئ')+'<p class="note wide">مشغل 2/3 هيسجل حالة المصنع والأعطال لحد ما ترجّع التحكم (أو الوردية تخلص).</p>',()=>{call('ctrlHand',{to:'asst',reason:v('#chr')}).then(c=>{D.ctrl=c;toast('اتسلّم ✓');renderRole()}).catch(e=>toast(e.message))},'سلّم');
+ if($('#ctlb'))$('#ctlb').onclick=()=>call('ctrlHand',{to:'op'}).then(c=>{D.ctrl=c;toast('التحكم رجع للمشغل ✓');renderRole()}).catch(e=>toast(e.message))}
+/* المشغل لما مش ماسك المصنع: فحوصاته وجهده بس */
+function opLimitedView(){
+ $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div><div id="todo"></div>${ctrlCard()}<div id="pwbox"></div>${(D.checks||[]).some(c=>ckFor(c,SIDE))?checksCard():''}${voltCard()}${(D.tools||[]).length?toolsCard():''}${pmCard()}${myEvalCard()}<span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
+ wireCtrl();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,800)}
+function asstView(){const SO=D.ctrl?D.ctrl.holder==='asst':!!D.asstState;if(SO)return opView();
+ $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div><div id="todo"></div>${ctrlCard()}<div id="pwbox"></div>${toolsCard()}${(D.checks||[]).some(c=>ckFor(c,SIDE))?checksCard():''}${voltCard()}${pmCard()}${myEvalCard()}
+ <p class="note">إنت مشغل 2 / 3: بتتابع النقاط الحرجة والجهد في مواعيدها، وبتستلم وتسلّم عدة المصنع. حالة المصنع (تشغيل ووقف وأعطال) بيسجلها المشغل الأساسي — ولو غاب أو سلّمك التحكم أو المدير فتحلك، الشاشة بتتحول لوحدها.</p><span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
+ wireCtrl();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,800);
 }
 function mtrLine(){const e=$('#mtrl');if(!e)return;const M=D.lastMeter,cu=D.cur||{};e.innerHTML=M?`آخر قراءة: <b>${fx(M.v,0)}</b> — ${esc(M.by||'')} · ${ago(M.at)}${cu.from&&M.at>=cu.from-1800000?' · <b class="good">✅ اتسجلت في الوردية دي</b>':' · <b class="bad">لسه ما اتسجلتش في الوردية دي</b>'}`:'لسه مفيش قراءات — سجّل أول قراءة.'}
 function elecView(){
  $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div><div id="todo"></div><div class="card" style="border:2px solid #1565c0"><h2>🔢 عداد الكهرباء <small style="font-weight:400;color:#4a524c;font-size:13px">— أول وآخر كل وردية</small></h2><p class="note" id="mtrl" style="margin-top:0"></p><button class="big blue" id="mtr" style="width:100%">🔢 سجّل قراءة العداد</button></div><div id="pwbox"></div>${(D.checks||[]).some(c=>ckFor(c,SIDE))?checksCard():''}${watchCard()}${erCard()}${voltCard()}${pmCard()}<div class="card"><div id="open" class="open"></div></div><span id="chip" hidden></span><span id="since" hidden></span>
- <div class="card"><h2>تسجيل</h2><div class="btns"><button class="big blue" id="pw">⚡ حدث كهرباء</button><button class="big" id="ew">🛠 بداية شغل كهربائي</button>${D.gen?'<button class="big gray" id="gn">🔋 تشغيل المولد</button>':''}<button class="big gray" id="ptc">🧩 تغيير قطعة (رول / طامة)</button></div></div>`;
- if(D.gen)$('#gn').onclick=OPA.gen;$('#ptc').onclick=OPA.part;$('#mtr').onclick=OPA.meter;mtrLine();
+ <div class="card"><h2>تسجيل</h2><div class="btns"><button class="big blue" id="pw">⚡ حدث كهرباء</button><button class="big" id="ew">🛠 بداية شغل كهربائي</button>${D.gen?'<button class="big gray" id="gn">🔋 تشغيل المولد</button>':''}</div></div>`;
+ if(D.gen)$('#gn').onclick=OPA.gen;$('#mtr').onclick=OPA.meter;mtrLine();
  $('#pw').onclick=OPA.power;renderVolt();renderRounds('pm');renderRounds('er');renderWatch();renderChecks();setTimeout(todo,1200);
  $('#ew').onclick=()=>{modal('🛠 شغل كهربائي',stagesHtml()+chips('c','نوع الشغل',['إصلاح عطل','صيانة دورية','تركيب / تعديل','فحص'])+chips('ef','أثرها على الإنتاج',['وقّفت الإنتاج','طاقة مخفضة','الخط شغال'])+txt('n','الشغل اللي اتعمل','',1),()=>{if(!v('#m_mach'))return 'اختار الماكينة أو اللوحة';pushEvent({type:'شغل كهربائي',mach:v('#m_mach'),cause:v('#c'),effect:v('#ef'),note:v('#n')});renderOpen()});wireMach()};
  renderOpen();
@@ -1026,6 +1045,11 @@ const confirm2=l=>window.confirm('متأكد إنك عايز توقف رابط '
 const ABR=[['op','🔧 المشغل'],['asst','🧑‍🔧 مشغل 2/3'],['fore','👷 رئيس العمال'],['elec','⚡ الكهربائي']];
 function renderAbs(){const b=$('#absbox');if(!b||!D)return;const A=D.absent||{},SB=D.subs||{},L=Object.fromEntries(ABR),n=Object.keys(A).length,LC=D.lic||{},dl=LC.until?Math.ceil((new Date(LC.until+'T23:59:59')-new Date())/86400000):null;
  b.innerHTML=(dl!=null&&dl<=7&&!VIEW?`<div class="alertbar" style="margin-bottom:8px">🔑 صلاحية البرنامج بتخلص ${dl<=0?'النهارده':'بعد '+dl+' يوم'} (${esc(LC.until)}) — جدّدها من ⚙️ الإدارة ← 🔑 الصلاحية</div>`:'')+`<details class="card" ${n?'open':''} style="padding:10px"><summary style="font-weight:700;cursor:pointer">👥 الحضور في الوردية دي ${n?'· <span style="color:#c62828">'+n+' غايب</span>':'· كله موجود'}</summary><div style="margin-top:8px">${ABR.map(([r,l])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${l}</b>${A[r]?' — <span style="color:#c62828">غايب من '+hm(A[r].at)+'</span>'+(SB[r]?' · بديله '+esc(L[SB[r]]||SB[r]):' · مفيش بديل'):''}</span>${VIEW?'':`<button class="btn sm ${A[r]?'':'ghost'}" data-ab="${r}">${A[r]?'✅ رجع':'🚫 غايب'}</button>`}</div>`).join('')}<p class="note" style="margin-top:6px">الغايب نقاطه الحرجة بتروح لبديله، ومش بيتحاسب في تقييم الوردية دي، ومش بتطلعلك في «محتاج تدخل». البديل بياخد مكافأة في تقييمه. البدلاء والمكافأة بيتظبطوا من ⚙️ الإدارة ← الأوقات.</p></div></details>`;
+ if(D.ctrl&&!VIEW){const C=D.ctrl;b.insertAdjacentHTML('beforeend',`<div class="card" style="padding:10px;border:2px solid ${C.holder==='asst'?'#b26a00':'#2e7d32'}"><b>🎛 ماسك المصنع دلوقتي: ${C.holder==='asst'?'مشغل 2 / 3':'المشغل الأساسي'}</b>${C.why?' <small>('+esc(C.why)+')</small>':''}
+  <div class="btns" style="margin-top:8px">${C.mode==='asst'?'<button type="button" class="btn" data-cm="auto">↩ رجّع التحكم للمشغل الأساسي</button>':'<button type="button" class="btn ghost" data-cm="asst">🔓 افتح التحكم لمشغل 2/3</button>'}<button type="button" class="btn ghost" data-ch="${C.canHand?0:1}">${C.canHand?'✅ المشغل يقدر يسلّم بنفسه — دوس للقفل':'⛔ تسليم المشغل مقفول — دوس للفتح'}</button></div>
+  <p class="note" style="margin:6px 0 0">واحد بس اللي بيسجل تشغيل ووقف المصنع والأعطال. مشغل 2/3 بيمسك لوحده لو المشغل اتسجل غايب.</p></div>`);
+  b.querySelectorAll('[data-cm]').forEach(x=>x.onclick=()=>call('ctrlSet',{mode:x.dataset.cm}).then(c=>{D.ctrl=c;renderAbs();toast('اتحفظ ✓')}).catch(e=>toast(e.message)));
+  b.querySelectorAll('[data-ch]').forEach(x=>x.onclick=()=>call('ctrlSet',{canHand:x.dataset.ch==='1'}).then(c=>{D.ctrl=c;renderAbs();toast('اتحفظ ✓')}).catch(e=>toast(e.message)))}
  b.querySelectorAll('[data-ab]').forEach(x=>x.onclick=()=>{const r=x.dataset.ab,was=!!A[r],ts=NOW(),cid='ab'+ts+r;x.disabled=true;
   call('events',{list:[{type:'غياب مسؤول',mach:r,cause:was?'رجع':'غايب',cid,ts}]}).then(()=>{if(was)delete A[r];else A[r]={at:ts};D.absent=A;renderAbs();needs();toast(was?'رجع ✓ ونقاطه رجعتله':'اتسجل غايب ✓ ونقاطه راحت لبديله')}).catch(e=>{x.disabled=false;toast(e.message)})})}
 function masterView(){
@@ -1041,14 +1065,15 @@ function masterView(){
  $('#pdf').onclick=()=>window.print();
  $('#img').onclick=snap;
  live(D.state);load();renderAbs();
- if(!window.__mpoll){window.__mpoll=1;let busy=0,lastFull=Date.now();
-  const refresh=()=>call('init',{}).then(d=>{D=d;live(d.state);renderAbs();lastFull=Date.now()}).catch(()=>{});
+ if(!window.__mpoll){window.__mpoll=1;let busy=0,lastFull=Date.now();UPD.at=Date.now();UPD.ok=1;
+  /* المدير: بيسأل كل 3 ثواني «فيه جديد؟» ولو فيه يحدّث فورًا، وتحديث كامل كل 20 ثانية مهما حصل */
+  const refresh=()=>call('init',{}).then(d=>{D=d;LS.set('init',D);live(d.state);renderAbs();lastFull=Date.now();UPD.at=Date.now();UPD.ok=1}).catch(()=>{UPD.ok=0});
   setInterval(()=>{if(busy||document.visibilityState!=='visible')return;busy=1;
-   call('ver',{}).then(vv=>{if(String(vv)!==String(D.ver)||Date.now()-lastFull>60000)return refresh()}).catch(()=>{}).then(()=>{busy=0})},4000);
+   call('ver',{}).then(vv=>{UPD.ok=1;UPD.seen=Date.now();if(String(vv)!==String(D.ver)||Date.now()-lastFull>20000)return refresh()}).catch(()=>{UPD.ok=0}).then(()=>{busy=0})},3000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});}
 }
 /* تنبيه صوت واهتزاز: كل 20 ثانية طول ما فيه حاجة متأخرة (نقطة حرجة، قسم، نظافة، جهد) */
-let ACX=null;
+let ACX=null;const UPD={at:0,ok:1,seen:0};
 const muted=()=>{const t=LS.get('muteTo',0);if(!t||Date.now()>t)return false;const sh=LS.get('muteSh','');return !(D&&D.cur&&sh&&sh!==D.cur.day+'|'+D.cur.shift)};
 const muteLbl=()=>muted()?'🔕 لحد '+hm(LS.get('muteTo',0)):'🔔';
 document.addEventListener('pointerdown',()=>{try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();if(ACX.state==='suspended')ACX.resume()}catch(e){}},{passive:true});
@@ -1067,16 +1092,20 @@ let WL=null;function wake(){try{const want=(ROLE==='op'||ROLE==='asst')&&documen
 document.addEventListener('visibilitychange',wake);setInterval(wake,30000);
 /* «عليك دلوقتي» عند رئيس العمال: أقرب 4 حاجات ميعادها جه أو قرّب من كل التبويبات */
 function todo(){const b=$('#todo');if(!b)return;const it=[];
- document.querySelectorAll(ROLE==='fore'?'#app section .ckt':'#app .ckt').forEach(t=>{if(!/late|soon/.test(t.className))return;const c=t.querySelector('.ckclock'),n=t.querySelector('.ckh b')||t.querySelector('.ckh');const sec=t.closest('section');
-  const raw=(c&&c.textContent)||'',neg=raw[0]==='+',sec2=pmin(raw)*60;it.push({t,late:/late/.test(t.className),k:(neg?-sec2:sec2)+(t.closest('#r_pm')?1e7:0),name:(n&&n.textContent||'').trim(),tab:sec&&sec.dataset.fs,raw})});
+ document.querySelectorAll(ROLE==='fore'?'#app section .ckt':'#app .ckt').forEach(t=>{const c=t.querySelector('.ckclock'),n=t.querySelector('.ckh b')||t.querySelector('.ckh');const sec=t.closest('section');if(!c||!/\d/.test(c.textContent)||/مش بينتج/.test((t.querySelector('.cklbl')||{}).textContent||''))return; /* كل حاجة ليها ميعاد — مش بس القريبة */
+  const raw=(c&&c.textContent)||'',neg=raw[0]==='+',sec2=pmin(raw)*60;it.push({t,late:/late/.test(t.className),sec:neg?-sec2:sec2,k:(neg?-sec2:sec2)+(t.closest('#r_pm')?1e7:0),name:(n&&n.textContent||'').trim(),tab:sec&&sec.dataset.fs,raw})});
  const H=D.cleanHand||{},cu=D.cur||{},TH=D.toolsHand||{};
  if(ROLE==='asst'){if(!(TH['عدة استلام']&&sameShift(TH['عدة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام عدة المصنع',tab:'',raw:'',tools:1});if(cu.to&&NOW()>cu.to-3600000&&!(TH['عدة تسليم']&&sameShift(TH['عدة تسليم'])))it.push({late:NOW()>cu.to-900000,k:-1e9+1,name:'📤 تسليم عدة المصنع',tab:'',raw:'',tools:1})}
  else if(ROLE==='fore'&&!(H['نظافة استلام']&&sameShift(H['نظافة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام المصنع: نضيف ولا لأ؟',tab:'clean',raw:'',hand:1});
  if(ROLE==='elec'){const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))it.push({late:true,k:-1e9+2,name:'🔢 قراءة عداد الكهرباء — أول الوردية',raw:'',meter:1});else if(cu.to&&NOW()>cu.to-3600000&&!(M&&M.at>=cu.to-3600000))it.push({late:NOW()>cu.to-900000,k:-1e9+3,name:'🔢 قراءة عداد الكهرباء — آخر الوردية',raw:'',meter:1})}
  if(ROLE==='fore'&&cu.to&&NOW()>cu.to-3600000&&!(H['نظافة تسليم']&&sameShift(H['نظافة تسليم'])))it.push({late:NOW()>cu.to-900000,k:-1e9+1,name:'📤 تسليم المصنع: نضيف؟',tab:'clean',raw:'',hand:1});
- it.sort((a,b)=>a.k-b.k);const top=it.slice(0,ROLE==='fore'?4:3);
- b.innerHTML=top.length?`<div class="card" style="border:2px solid #c62828;padding:10px"><h2 style="margin-bottom:6px">📋 عليك دلوقتي</h2>${top.map((x,i)=>`<button type="button" class="todo ${x.late?'late':'soon'}" data-td="${i}"><b>${esc(x.name)}</b><span>${x.raw?(x.late?'متأخر ':'باقي ')+esc(x.raw.replace('+','')):''}</span></button>`).join('')}</div>`:'<div class="card" style="padding:10px;text-align:center;color:var(--g2)">✅ مفيش حاجة متأخرة دلوقتي</div>';
- b.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>{const o=top[+x.dataset.td];if(o.meter)return OPA.meter();if(o.tab&&window.__ftShow)window.__ftShow(o.tab);const el=o.tools?$('#tools'):o.hand?$('#hand'):o.t;if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)}})}
+ if(['op','asst','elec'].includes(ROLE)&&pwStopInfo(D.state||{}).active){const me=pwSlots(D.state||{}).find(x=>x.k===ROLE);if(me){const ms=me.due-NOW();it.push({late:ms<0,sec:ms<0?-2e6:Math.round(ms/1000),k:Math.round(ms/1000)-1e8,name:'🔌 تابع قياس الكهرباء (كل '+(D.pwRecheck||10)+' د)',raw:(ms<0?'+':'')+mmss(ms),pw:1})}}
+ const SK=x=>x.sec!=null?x.sec:(x.late?-1e6:0);it.sort((a,b)=>SK(a)-SK(b)); /* بالوقت: الأكتر تأخير فوق، وبعده الأقرب */
+ /* الفاصل بين المهام: لو حاجتين ميعادهم قريب، التانية دورها بعد الفاصل */
+ const G=Math.max(0,((D.taskGap||{})[ROLE]!=null?(D.taskGap||{})[ROLE]:5))*60;let tt=-Infinity;it.forEach(x=>{x.slot=Math.max(SK(x),tt+G);tt=x.slot});
+ const MAX=6,top=it.slice(0,MAX);
+ b.innerHTML=top.length?`<div class="card" style="border:2px solid #c62828;padding:10px"><h2 style="margin-bottom:6px">📋 عليك دلوقتي <small style="font-weight:400;font-size:13px;color:#4a524c">— بالترتيب</small></h2>${top.map((x,i)=>`<button type="button" class="todo ${x.late?'late':i===0||x.slot<=60?'soon':'gray'}" data-td="${i}"><b>${i+1}. ${esc(x.name)}</b><span>${x.late?(x.raw?'متأخر '+esc(x.raw.replace('+','')):'دلوقتي'):x.slot<=60?'دلوقتي':'دورها بعد '+mmss(x.slot*1000)}</span></button>`).join('')}${it.length>MAX?`<p class="note" style="margin:6px 0 0">و${it.length-MAX} حاجة كمان بعدهم.</p>`:''}</div>`:'<div class="card" style="padding:10px;text-align:center;color:var(--g2)">✅ مفيش حاجة عليك دلوقتي</div>';
+ b.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>{const o=top[+x.dataset.td];if(o.meter)return OPA.meter();if(o.pw){const p=$('#pwbox');if(p){p.scrollIntoView({behavior:'smooth',block:'center'});p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),1600)}return}if(o.tab&&window.__ftShow)window.__ftShow(o.tab);const el=o.tools?$('#tools'):o.hand?$('#hand'):o.t;if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)}})}
 setInterval(()=>{if(['fore','asst','op','elec'].includes(ROLE))todo()},5000);
 /* «محتاج تدخل» عند المدير: كل مشكلة متجمعة حسب المسؤول عنها، ولما تدوس عليها تختار تعمل إيه */
 let needBeep=0;const RLBL={op:'🔧 المشغل',fore:'👷 رئيس العمال',elec:'⚡ الكهربائي',asst:'🧑‍🔧 مشغل 2/3'};
@@ -1168,7 +1197,7 @@ function live(s){
   const wr=w?(()=>{const lr=w.reads[w.reads.length-1];return `<div class="mrow" data-due="${(lr?lr.at:w.from)+(W.every||10)*60000}"><span class="mside">⚡ بعد ${esc(w.why)}</span><span class="mclock">—</span><span class="mlast ${lr?(/طبيعي/.test(lr.level)?'good':'bad'):''}">${lr?esc(lr.level)+(lr.v?' <bdi dir="ltr">'+esc(lr.v)+' V</bdi>':'')+' · من '+ago(lr.at)+' · '+w.reads.length+' قراءة':'لسه محدش قرا — من '+ago(w.from)}</span></div>`})():'';
   const rr=ER.map(c=>{const L=LE[c.name],due=(L?L.at:((D.cur||{}).from||NOW()))+c.every*60000;return `<div class="mrow" data-due="${due}"><span class="mside">${esc(c.name)}</span><span class="mclock">—</span><span class="mlast ${lc(L&&L.level)}">${L?esc(L.level)+' · من '+ago(L.at)+(L.by?' · '+esc(L.by):''):'لسه'}</span></div>`}).join('');
   return `<div class="mhead">⚡ نقاط الكهربائي الحرجة</div><div class="mck"><div class="mckt" style="grid-column:1/-1"><b>الكهربائي</b>${wr}${rr}</div></div>`})()}
- </section><section data-lv="prod">${prodMasterHtml()}</section><section data-lv="parts">${partsLiveHtml()}</section><section data-lv="crew"><div class="mtiles">
+ </section><section data-lv="act">${feedHtml(0)}</section><section data-lv="prod">${prodMasterHtml()}</section><section data-lv="parts">${partsLiveHtml()}</section><section data-lv="crew"><div class="mtiles">
   ${pad?`<div class="mtile"><small>🌾 البادي ${sameShift(pad)?NUM(pad.n):''}</small><b class="${/مليانة/.test(pad.st)?'good':/إهمال/.test(pad.st)?'bad':/فاضية/.test(pad.st)?'warn':''}">${esc(pad.st)}</b><small>${esc(pad.by||'')} · من ${ago(pad.at)}</small></div>`:''}
   ${I&&I.due?`<div class="mtile"><small>🧹 تنظيف الحاسي (${esc(I.cur.shift||'')})</small>${I.done?`<b class="${/^تم/.test(I.done.st)?'good':'bad'}">${/^تم/.test(I.done.st)?'✅ اتنضفت':'⚠ ما اتنضفتش'}</b><small>${esc(I.done.by||'')} · ${hm(I.done.at)}</small>`:'<b class="warn">لسه</b>'}</div>`:''}
   ${(D.crew||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>👷 أقسام العمال (آخر متابعة لرئيس العمال)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.crew.map(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L),due=Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000,late=NOW()>due;
@@ -1181,8 +1210,24 @@ function live(s){
 
   <div class="mtile"><small>🔄 آخر تحديث</small><b>${hm(s.at||NOW())}</b><small>بيتحدث لوحده</small></div>
  </div></section></div>`;
- tickMaster();renderLV();wireParts();
+ tickMaster();renderLV();wireParts();wireFeed();
 }
+/* ---------- «اللي بيحصل دلوقتي»: أي حاجة أي حد عملها في الوردية، والأحدث فوق ---------- */
+const RICON={'المشغل':'🔧','مساعد المشغل':'🧑‍🔧','مسؤول الإنتاج':'📦','رئيس العمال':'👷','الكهربائي':'⚡','مسؤول البادي':'🌾','المدير':'👑'};
+const RTXT={'مساعد المشغل':'مشغل 2/3'};
+function evText(x){const q=x.qty!==''&&x.qty!=null?String(x.qty):'';return esc(x.type)+(x.mach?' — '+esc(x.mach):'')+(x.cause?' · '+esc(x.cause):'')+(q?' · <b>'+esc(q)+'</b>':'')+(x.note?' · «'+esc(String(x.note).slice(0,80))+'»':'')+(x.photo?' 📷':'')+(x.off?' <small>(اتسجل من غير نت)</small>':'')}
+function feedRow(x,seen){return `<div class="frow ${x.at>seen?'new':''}"><span class="ft">${hm(x.at)}</span><span>${RICON[x.role]||'•'} ${x.by?`<button type="button" class="lnk" data-pn="${esc(x.by)}">${esc(x.by)}</button>`:esc(RTXT[x.role]||x.role||'')} <small style="color:#4a524c">(${esc(RTXT[x.role]||x.role||'')})</small><br>${evText(x)}</span></div>`}
+function feedHtml(){const F=D.feed||[];if(!F.length)return '<div class="mhead">⚡ اللي بيحصل في الوردية دي</div><p class="note">لسه محدش سجّل حاجة في الوردية دي.</p>';const seen=LS.get('feedSeen',0),nn=F.filter(x=>x.at>seen).length;
+ const people=[...new Set(F.map(x=>x.by).filter(Boolean))];
+ return `<div class="mhead">⚡ اللي بيحصل في الوردية دي ${nn?'<em class="bdg" style="position:static;margin-inline-start:6px">'+nn+' جديد</em>':''}</div>
+ <div class="lbl" style="margin:4px 0">👤 دوس على أي اسم يوريك عمل إيه النهارده:</div><div class="chips" style="margin-bottom:8px">${people.map(n=>`<button type="button" class="chipb" data-pn="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" class="chipb" id="pnx">🔎 اسم تاني</button></div>
+ <div id="flist">${F.slice(0,25).map(x=>feedRow(x,seen)).join('')}</div>${F.length>25?`<button type="button" class="btn ghost" id="fmore" style="width:100%;margin-top:6px">عرض الكل (${F.length})</button>`:''}${nn?'<button type="button" class="btn ghost" id="fseen" style="width:100%;margin-top:6px">✔ شفت الجديد</button>':''}`}
+function personDayModal(name){modal('👤 '+name+' — عمل إيه النهارده','<div class="wide" id="pdl"><p class="note">بيحمّل…</p></div>',()=>{},'قفل');
+ call('personDay',{name}).then(L=>{const b=$('#pdl');if(!b)return;b.innerHTML=L.length?`<p class="note">${L.length} تسجيل النهارده — من ${hm(L[0].at)} لحد ${hm(L[L.length-1].at)}</p>`+L.map(x=>`<div class="frow"><span class="ft">${hm(x.at)}</span><span>${evText(x)}<br><small style="color:#4a524c">وردية ${esc(x.shift||'')} · ${esc(RTXT[x.role]||x.role||'')}</small></span></div>`).join(''):'<p class="note">مفيش أي تسجيل ليه النهارده.</p>'}).catch(e=>{const b=$('#pdl');if(b)b.innerHTML='<p class="note warn">'+esc(e.message)+'</p>'})}
+function wireFeed(){document.querySelectorAll('#live [data-pn]').forEach(b=>b.onclick=()=>personDayModal(b.dataset.pn));
+ if($('#pnx'))$('#pnx').onclick=()=>modal('🔎 اسم مين؟',txt('pnn','الاسم',''),()=>{if(!v('#pnn'))return 'اكتب الاسم';setTimeout(()=>personDayModal(v('#pnn')),50)},'عرض');
+ if($('#fseen'))$('#fseen').onclick=()=>{LS.set('feedSeen',Date.now());live(D.state)};
+ if($('#fmore'))$('#fmore').onclick=()=>{const seen=LS.get('feedSeen',0);$('#flist').innerHTML=(D.feed||[]).map(x=>feedRow(x,seen)).join('');$('#fmore').remove();wireFeed()}}
 /* ---------- مخزن قطع الغيار (المدير) ---------- */
 function partsLiveHtml(){const L=D.partsStock||[];if(!L.length&&VIEW)return '';const low=x=>x.min>0&&x.qty<=x.min;
  return `<div class="mhead">🧩 مخزن قطع الغيار <small>(بيتخصم لوحده لما رول أو طامة تتغير)</small></div>${L.map((x,i)=>`<div class="prow ${low(x)?'late':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(x.kind)}</b><span style="font-weight:800;font-size:20px;color:${low(x)?'#c62828':'var(--g2)'}">${x.qty}</span></div><small style="color:#4a524c">الحد الأدنى ${x.min||'—'}${x.lead?' · التوريد '+esc(x.lead)+' يوم':''}${low(x)?' · <b style="color:#c62828">⚠ اطلب دلوقتي</b>':''}</small>${VIEW?'':`<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-pmv="${i}" data-k="وارد">➕ وارد</button><button type="button" class="btn sm ghost" data-pmv="${i}" data-k="صرف">➖ صرف</button><button type="button" class="btn sm ghost" data-pmv="${i}" data-k="جرد">📝 جرد</button><button type="button" class="btn sm ghost" data-pmv="${i}" data-k="حد">⚙ الحد الأدنى</button></div>`}</div>`).join('')}${VIEW?'':'<button type="button" class="btn ghost" id="pnew" style="width:100%;margin-top:8px">➕ صنف جديد</button>'}`}
@@ -1196,7 +1241,7 @@ function wireParts(){const L=D.partsStock||[];
  if($('#pnew'))$('#pnew').onclick=()=>modal('➕ صنف جديد في مخزن القطع',txt('pk','اسم الصنف (مثال: رول كسكادير 10 بوصة)','')+num('pq','الرصيد الحالي')+num('pq_min','الحد الأدنى')+num('pq_lead','مدة التوريد (يوم)'),()=>{if(!v('#pk'))return 'اكتب الاسم';
   call('partMove',{item:v('#pk'),kind:'صنف جديد',qty:+v('#pq')||0,min:+v('#pq_min')||0,lead:v('#pq_lead'),cid:'pn'+Date.now().toString(36)}).then(r=>{toast('اتضاف ✓');partsSaved(r)}).catch(e=>toast(e.message))},'إضافة')}
 /* ---------- تبويبات شاشة المدير + «محتاج نظرة» ---------- */
-const LVT=[['now','🟢','الآن'],['ck','🔎','النقاط الحرجة'],['volt','🔌','الجهد'],['elec','⚡','الكهربائي'],['prod','📦','الإنتاج'],['crew','👷','العمال والنظافة'],['parts','🧩','قطع الغيار'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
+const LVT=[['now','🟢','الآن'],['act','⚡','اللي بيحصل'],['ck','🔎','النقاط الحرجة'],['volt','🔌','الجهد'],['elec','⚡','الكهربائي'],['prod','📦','الإنتاج'],['crew','👷','العمال والنظافة'],['parts','🧩','قطع الغيار'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
 function prodMasterHtml(){const L=D.prodRecv||[],R=(D.returns||[]).slice(0,5),O=D.outs||[];if(!L.length&&!R.length&&!O.length&&!D.stock)return '';
  const td=today(),OT={};O.filter(r=>new Date(r.at).toISOString().slice(0,10)===td||NOW()-r.at<864e5).forEach(r=>OT[r.type]=(OT[r.type]||0)+r.qty);
  const st={pending:['⏳ مستني استلام','#b26a00'],ok:['✅ مطابق','#2e7d32'],diff:['⚠ فيه فرق','#c62828']};
@@ -1825,7 +1870,17 @@ async function snap(){
   const u=c.toDataURL('image/png');$('#modal').innerHTML=`<div class="modal"><div><h3>صورة التقرير</h3><p class="note">اضغط مطوّل على الصورة واحفظها أو شاركها على الواتساب.</p><img src="${u}" style="width:100%;border:1px solid var(--line)"><button class="btn ghost" style="margin-top:10px;width:100%" onclick="document.getElementById('modal').innerHTML=''">قفل</button></div></div>`})
 }
 start();flush2();
-if(ROLE!=='master')setInterval(()=>{if(document.visibilityState==='visible'&&!queue.length&&!other.length&&!$('#modal').innerHTML)call('init',{}).then(d=>{D=d;LS.set('init',D);renderOpen();if(ROLE==='elec'){renderWatch();renderRounds('er');renderRounds('pm')}if(OPR||ROLE==='fore')showWarnings();showNudges()}).catch(()=>{})},60000);
+/* باقي الروابط: بيسأل كل 5 ثواني «فيه جديد؟» — ولو حد سجّل حاجة الشاشة كلها بتتحدث (من غير ما تبوّظ اللي بيكتبه) */
+if(ROLE!=='master'&&ROLE!=='view'){let wbusy=0,wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
+ const typing=()=>{const a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
+ const wref=()=>call('init',{}).then(d=>{const changed=JSON.stringify([d.state,d.ctrl,d.lastChecks,d.absent])!==JSON.stringify([D&&D.state,D&&D.ctrl,D&&D.lastChecks,D&&D.absent]);D=d;LS.set('init',D);wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
+   if($('#lf'))return;if(!$('#modal').innerHTML&&!typing()&&!queue.length&&!other.length){const y=window.scrollY;if(changed||Date.now()-(window.__wfull||0)>120000){window.__wfull=Date.now();renderRole();window.scrollTo(0,y)}else{renderOpen();if(ROLE==='elec'){renderWatch();renderRounds('er');renderRounds('pm')}}}else renderOpen();
+   if(OPR||ROLE==='fore')showWarnings();showNudges()}).catch(()=>{UPD.ok=0});
+ setInterval(()=>{if(wbusy||!PIN||!D||document.visibilityState!=='visible'||$('#lf'))return;wbusy=1;
+  call('ver',{}).then(vv=>{UPD.ok=1;UPD.seen=Date.now();if(String(vv)!==String(D.ver)||Date.now()-wlast>30000)return wref()}).catch(()=>{UPD.ok=0}).then(()=>{wbusy=0})},5000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&PIN&&D)wref()})}
+/* مؤشر «مباشر» فوق: بيوضح إن الشاشة متحدثة دلوقتي */
+setInterval(()=>{const e=$('#upd');if(!e)return;const s=Math.round((Date.now()-(Math.max(UPD.at||0,UPD.seen||0)||Date.now()))/1000);e.innerHTML=UPD.ok&&navigator.onLine?`<span style="color:#a5d6a7">●</span> مباشر · اتحدث ${s<5?'دلوقتي':'من '+(s<60?s+' ث':Math.round(s/60)+' د')}`:'<span style="color:#ef9a9a">●</span> مش متصل — بيحاول تاني'},1000);
 }
 </script>
 <script>try{const r=localStorage.getItem('turs_role'),N={"master": "المدير", "op": "المشغل", "asst": "مشغل 2 / 3", "prod": "الإنتاج", "fore": "رئيس العمال", "elec": "الكهربائي", "paddy": "البادي", "view": "المتابعة"};document.title='تُرس — '+(N[r]||'المصنع')}catch(e){}
