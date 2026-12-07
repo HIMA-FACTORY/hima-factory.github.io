@@ -108,7 +108,7 @@ window.API_READY=(function(){
     if(!window.API_URL){ if(fail) setTimeout(function(){fail({message:window.TENANT_ERR_||'الرابط ناقص كود المصنع (?c=)'});},0); return; }
     if(navigator.onLine===false){ if(fail) setTimeout(function(){fail({message:'لا يوجد إنترنت'});},0); return; }
     var done=false, ctl=('AbortController' in window)?new AbortController():null;
-    var tmo=(fn==='adminCall'&&args&&HEAVY[args[1]])?330000:(fn==='adminCall'||fn==='submitBatch'?90000:TIMEOUT_MS);
+    var tmo=(fn==='adminCall'&&args&&HEAVY[args[1]])?330000:(fn==='submitBatch'?150000:(fn==='adminCall'?90000:(fn==='submitAttendance'&&args&&args[6]?70000:TIMEOUT_MS)));
     var t=setTimeout(function(){ if(done) return; done=true; try{ctl&&ctl.abort();}catch(e){} if(fail) fail({message:'انتهت مهلة الاتصال',timeout:true}); },tmo);
     fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),signal:ctl?ctl.signal:undefined})
       .then(function(r){return r.text().then(function(s){ try{return JSON.parse(s);}catch(e){ throw {server:true,status:r.status}; } });})
@@ -5887,6 +5887,7 @@ function proceedWithLocation() {
     if (rec.pin) fixPin_[rec.root] = rec.pin;
     // مفيش نت واضح + الأوفلاين مفعّل: احفظ على الموبايل على طول
     if (offlineOn_() && navigator.onLine === false) { queueRecord_(rec, msg); return; }
+    if (fastOn_() && !rec.fix && !(Number(rec.acc) > 60)) { fastQueue_(rec, msg); return; }   // ⚡ سجّل اللي بعده على طول
     msg.textContent = 'جارٍ التسجيل...'; msg.className = 'msg';
     // لو الرد اتأخر جدًا: لو الأوفلاين مفعّل نحفظ التسجيل على الموبايل (والسيرفر
     // هيرفضه كمكرر لو كان اتسجل فعلاً) وإلا رسالة واضحة بدل ما الموظف يفضل واقف
@@ -6329,7 +6330,7 @@ function loadOfflineCfg_() {
   try {
     google.script.run.withSuccessHandler(function (c) {
       if (!c) return;
-      lsSet_(OFF_CFG_KEY, { on: !!c.on, maxH: c.maxH || 12, offset: (c.serverNow || Date.now()) - Date.now() });
+      lsSet_(OFF_CFG_KEY, { on: !!c.on, maxH: c.maxH || 12, fast: !!c.fast, offset: (c.serverNow || Date.now()) - Date.now() });
       renderOffline_();
     }).getOfflineConfig();
   } catch (e) {}
@@ -6350,10 +6351,29 @@ function queueRecord_(rec, msg) {
   offSavedMsg_ = true;
   renderOffline_();
 }
-var offFlushing_ = false, offTot_ = 0, offDone_ = 0, offRetryT_ = null;
+var offFlushing_ = false, offTot_ = 0, offDone_ = 0, offRetryT_ = null, offBatchN_ = 3, offLastErr_ = '';
+// ⚡ تسجيل سريع: على الماستر وروابط الريّسين (موبايل بيسجّل لناس كتير) — السيرفر الجديد بيقبل وقت الضغطة
+function fastOn_() { var c = offCfg_(); return !fixedName && !!c.fast; }
+function fastQueue_(rec, msg) {
+  var q = lsGet_(OFF_Q_KEY, []);
+  if (q.length >= 150) { setButtonsDisabled_(false); msg.textContent = 'عندك 150 تسجيل مستنية الرفع. استنى شوية.'; msg.className = 'msg err'; return; }
+  rec.fast = 1; q.push(rec);
+  var ok = lsSet_(OFF_Q_KEY, q);
+  if (!ok) { rec.photo = null; q[q.length - 1] = rec; ok = lsSet_(OFF_Q_KEY, q); }
+  setButtonsDisabled_(false);
+  if (!ok) { msg.textContent = 'تعذر الحفظ على الموبايل (المساحة ممتلئة).'; msg.className = 'msg err'; return; }
+  attHistAdd_(rec, 'queued', '⚡ بيتبعت في الخلفية');
+  hide('photoPreview'); capturedPhotoData = null; pendingPin_ = '';
+  msg.textContent = '✅ اتحفظ ' + (rec.type === 'in' ? 'حضور' : 'انصراف') + ' ' + rec.name + ' الساعة ' + offTimeStr_(rec.ts) + ' — بيتبعت في الخلفية بنفس الوقت ده. اختار اللي بعده 👇';
+  msg.className = 'msg ok';
+  try { markBoardLocal_(rec.name, rec.type, offTimeStr_(rec.ts)); } catch (eM) {}
+  try { var sel = document.getElementById('empSelect'); if (sel) { sel.value = ''; refreshStatus(); } } catch (eS) {}
+  renderOffline_();
+  setTimeout(flushQueue_, 300);
+}
 function offProg_() {   // 📤 بيترفع 2 من 5
   var box = document.getElementById('offlineBox'), q = lsGet_(OFF_Q_KEY, []); if (!box || !q.length) return;
-  box.innerHTML = '📤 بيترفع ' + Math.min(offTot_, offDone_ + 1) + ' من ' + offTot_ + ' — سيب الصفحة مفتوحة'; box.className = 'msg ok'; box.style.display = 'block';
+  box.innerHTML = '📤 بيترفع ' + Math.min(offTot_, offDone_ + 1) + ' من ' + offTot_ + ' — سيب الصفحة مفتوحة' + (offLastErr_ ? '<br><small style="color:#b45309">⏳ آخر محاولة: ' + esc_(offLastErr_) + ' — هحاول تاني لوحدي</small>' : ''); box.className = 'msg ok'; box.style.display = 'block';
 }
 var offSavedMsg_ = false;   // true = رسالة "اتحفظ على الموبايل" لسه ظاهرة في الشاشة
 var offBatchOff_ = false, offFailN_ = 0;
@@ -6413,7 +6433,7 @@ function flushQueue_() {
   var guard = setTimeout(function () { clearInterval(beat); offFlushing_ = false; }, 100000);
   // ⚡ دفعة: لحد 8 تسجيلات في رحلة واحدة (أقل لو فيها صور كبيرة)
   var batch = [], size = 0;
-  for (var i = 0; i < q.length && batch.length < (offBatchOff_ ? 1 : 8); i++) {
+  for (var i = 0; i < q.length && batch.length < (offBatchOff_ ? 1 : offBatchN_); i++) {
     var sz = (q[i].photo ? String(q[i].photo).length : 0) + 600;
     if (batch.length && size + sz > 1500000) break;
     batch.push(q[i]); size += sz;
@@ -6421,12 +6441,14 @@ function flushQueue_() {
   if (!offTot_ || q.length > offTot_ - offDone_) { offTot_ = q.length + offDone_; }
   offProg_();
   function finish_() { clearTimeout(guard); clearInterval(beat); offFlushing_ = false; lsSet_('att_flush_lease_v1', 0); }
-  function netFail_() {   // مشكلة شبكة: نحاول تاني بسرعة (3 ث) وبعدين نبعّد شوية
-    finish_(); renderOffline_(); offFailN_++;
+  function netFail_(e) {   // مشكلة شبكة/السيرفر بطيء: الدفعة بتصغر (لحد تسجيل واحد) ونحاول تاني
+    finish_(); offFailN_++; offBatchN_ = Math.max(1, Math.floor(offBatchN_ / 2));
+    offLastErr_ = String((e && e.message) || e || 'مفيش رد').slice(0, 80) + (offFailN_ > 1 ? ' (' + offFailN_ + ' مرات)' : '');
+    renderOffline_(); offProg_();
     clearTimeout(offRetryT_); offRetryT_ = setTimeout(flushQueue_, offFailN_ <= 1 ? 3000 : (offFailN_ <= 3 ? 8000 : 15000));
   }
   function done_(results) {
-    finish_(); offFailN_ = 0;
+    finish_(); offFailN_ = 0; offLastErr_ = ''; offBatchN_ = Math.min(6, offBatchN_ + 1);
     batch.forEach(function (it, k) { var r = results[k]; if (!r || r.skip) return; offHandle_(it, r); });
     try { renderAttHist_(); } catch (e) {}
     if (!lsGet_(OFF_Q_KEY, []).length) { try { loadBoard_(); } catch (e2) {} }
@@ -6436,12 +6458,12 @@ function flushQueue_() {
     google.script.run.withSuccessHandler(function (arr) { done_(arr || []); }).withFailureHandler(function (e) {
       var m = String((e && e.message) || e || '');
       if (/غير مسموح|غير موجودة|not found|is not defined/i.test(m)) { offBatchOff_ = true; finish_(); flushQueue_(); return; }   // سيرفر قديم: واحد واحد
-      netFail_();
-    }).submitBatch(batch.map(function (it) { return { name: it.name, lat: it.lat, lng: it.lng, type: it.type, deviceId: it.deviceId, photo: it.photo, ts: it.ts, acc: it.acc, id: it.id, src: it.src || (view || 'master'), pin: it.pin || '', fix: it.fix || '' }; }));
+      netFail_(e);
+    }).submitBatch(batch.map(function (it) { return { name: it.name, lat: it.lat, lng: it.lng, type: it.type, deviceId: it.deviceId, photo: it.photo, ts: it.ts, acc: it.acc, id: it.id, src: it.src || (view || 'master'), pin: it.pin || '', fix: it.fix || '', fast: it.fast ? 1 : '' }; }));
   } else {
     var item = batch[0];
     google.script.run.withSuccessHandler(function (res) { done_([res]); }).withFailureHandler(netFail_)
-      .submitAttendance(item.name, item.lat, item.lng, item.type, item.deviceId, item.photo, item.ts, item.acc, item.id, item.src || (view || 'master'), item.pin || '', item.fix || '');
+      .submitAttendance(item.name, item.lat, item.lng, item.type, item.deviceId, item.photo, item.ts, item.acc, item.id, item.src || (view || 'master'), item.pin || '', item.fix || '', item.fast ? 1 : '');
   }
 }
 function dismissOffFail_() { lsSet_(OFF_FAIL_KEY, []); lsSet_(OFF_LOG_KEY, []); renderOffline_(); }

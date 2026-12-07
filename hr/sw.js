@@ -1,5 +1,5 @@
 // عامل الخدمة: بيحفظ الصفحة على الموبايل علشان تفتح من غير إنترنت
-var CACHE = 'hader-hr-v51';
+var CACHE = 'hader-hr-v52';
 var SCOPE_ = new URL('./', self.location.href).pathname;   // /hr/ — مانلمسش أي حاجة برّه الفولدر ده (موقع المصنع جنبنا)
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
@@ -55,7 +55,7 @@ function offBgFlush_() {
         return p.then(function () {
           if (netFail || !it || !it.id) return;
           return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ fn: 'submitAttendance', args: [it.name, it.lat, it.lng, it.type, it.deviceId, it.photo, it.ts, it.acc, it.id, it.src || 'master', it.pin || '', it.fix || ''] }) })
+            body: JSON.stringify({ fn: 'submitAttendance', args: [it.name, it.lat, it.lng, it.type, it.deviceId, it.photo, it.ts, it.acc, it.id, it.src || 'master', it.pin || '', it.fix || '', it.fast ? 1 : ''] }) })
             .then(function (r) { return r.json(); })
             .then(function (j) { if (j && j.ok && j.result && !j.result.err) { done[it.id] = 1; n++; } })   // اتسجل (أو اترفض نهائي) — الصفحة هتعرض النتيجة أول ما تتفتح
             .catch(function () { netFail = true; });
