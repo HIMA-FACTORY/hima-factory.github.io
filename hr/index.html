@@ -910,13 +910,13 @@ window.addEventListener('online', function () { if (!fixedName) setTimeout(loadB
 
 // ===== لوحة التحكم (الرابط الماستر فقط — والسيرفر بيطلب كلمة المرور في كل أمر) =====
 var admPw = '', admTab = 'sum', admSnap = null, admShift = 'all';
-var ADM_TABS = [['home', '🏠 الرئيسية'], ['hlp', '🧭 دليل التبويبات'], ['sum', '📊 ملخص'], ['rev', '✅ مراجعة قبل القفل'], ['pay', '💵 وضع الصرف'], ['dash', '💼 لوحة الإدارة'], ['shf', '🗂️ كشف الشيفتات'], ['sig', '📒 صفحة التوقيعات'], ['calc', '💵 الخصم والإضافي'], ['prb', '⚠️ المشاكل'], ['att', '🧾 المحاولات'], ['emp', '👥 العمال والسلف'], ['abs', '🚫 لم يسجل حضور / الغياب'], ['ldb', '👥 لوحة الريّسين'], ['lv', '🏖️ الإجازات والأذونات'], ['late', '⏰ متأخرين وبدري وإضافي'], ['out', '🚪 ناسيين انصراف'], ['man', '✍️ تدخل يدوي'], ['bkp', '✅ تسجيل جماعي'], ['jrn', '📅 الجورنالية'], ['pin', '🔐 الأرقام السرية'], ['swp', '🔄 تبديل الشيفت'], ['req', '📝 الطلبات'], ['stm', '📄 كشف عامل'], ['sumd', '📋 الملخص اليومي'], ['slf', '💰 السلف'], ['sts', '📊 إحصائيات'], ['top', '🏆 أفضل العمال'], ['msg', '📲 رسائل العمال'], ['sec', '🛡️ الأمان'], ['lic', '🔑 الصلاحية'], ['bak', '💾 نسخ احتياطي'],
+var ADM_TABS = [['home', '🏠 الرئيسية'], ['hlp', '🧭 دليل التبويبات'], ['sum', '📊 ملخص'], ['rev', '✅ مراجعة قبل القفل'], ['pay', '💵 وضع الصرف'], ['dash', '💼 لوحة الإدارة'], ['shf', '🗂️ كشف الشيفتات'], ['sig', '📒 صفحة التوقيعات'], ['calc', '💵 الخصم والإضافي'], ['prb', '⚠️ المشاكل'], ['att', '🧾 المحاولات'], ['emp', '👥 العمال والسلف'], ['abs', '🚫 لم يسجل حضور / الغياب'], ['ldb', '👥 لوحة الريّسين'], ['lv', '🏖️ الإجازات والأذونات'], ['late', '⏰ متأخرين وبدري وإضافي'], ['out', '🚪 ناسيين انصراف'], ['man', '✍️ تدخل يدوي'], ['bkp', '✅ تسجيل جماعي'], ['jrn', '📅 الجورنالية'], ['pin', '🔐 الأرقام السرية'], ['swp', '🔄 تبديل الشيفت'], ['req', '📝 الطلبات'], ['stm', '📄 كشف عامل'], ['sumd', '📋 الملخص اليومي'], ['slf', '💰 السلف'], ['sts', '📊 إحصائيات'], ['top', '🏆 أفضل العمال'], ['msg', '📲 رسائل العمال'], ['sec', '🛡️ الأمان'], ['lic', '🔑 الصلاحية'], ['bak', '💾 نسخ احتياطي'], ['spd', '⏱ سرعة السيرفر'],
                 ['rej', '⛔ المرفوضين'], ['aud', '📝 سجل التعديلات'], ['clr', '🧹 تصفير الصفحات'], ['prt', '🖨️ طباعة الشيتات'], ['rep', '📈 الفترة والإضافي'], ['rng', '📑 تقرير الغياب والتأخير'], ['pho', '📷 صور التسجيل'], ['exc', '⏱️ استثناءات ومواعيد'], ['set', '⚙️ إعدادات'], ['dev', '📱 الأجهزة'], ['mst', '👑 الماسترات']];
 function admMsg(t, err) { var el = document.getElementById('admMsg'); if (!el) return; el.textContent = t || ''; el.className = 'msg ' + (err ? 'err' : 'ok'); }
 var ADM_HEAVY_ = { swapApply: 1, swapUndo: 1, setupAll: 1, bkpNow: 1, swapPendFix: 1, bulk: 1, reqMany: 1, printPdf: 1, bkpXlsx: 1, rowmvRun: 1, rowmvUndo: 1 }, admBusy_ = '';
 function admPwD_() { var d = ''; try { d = getDeviceId(); } catch (e) {} return admPw + '\u0001' + d; }
 var admRole_ = 'main', admWho_ = '', admPerms_ = { view: 1, punch: 1, req: 1 };
-var ADM_MAIN_ONLY_ = { pay: 1, rev: 1, dash: 1, msg: 1, calc: 1, sig: 1, exc: 1, prt: 1, clr: 1, pin: 1, swp: 1, sec: 1, bak: 1, set: 1, dev: 1, mst: 1 }, ADM_PUNCH_TABS_ = { man: 1, bkp: 1, jrn: 1 };
+var ADM_MAIN_ONLY_ = { spd: 1, pay: 1, rev: 1, dash: 1, msg: 1, calc: 1, sig: 1, exc: 1, prt: 1, clr: 1, pin: 1, swp: 1, sec: 1, bak: 1, set: 1, dev: 1, mst: 1 }, ADM_PUNCH_TABS_ = { man: 1, bkp: 1, jrn: 1 };
 function admTabOk_(k) { if (admRole_ === 'main') return true; if (ADM_MAIN_ONLY_[k]) return false; if (ADM_PUNCH_TABS_[k]) return !!admPerms_.punch; return true; }
 // شاشات العرض (مابتكتبش حاجة) — دي بس اللي بتتعاد لوحدها لو الاتصال وقع
 var ADM_READ_ = { review: 1, revAlerts: 1, dash: 1, periods: 1, topGet: 1, ping: 1, snapshot: 1, problems: 1, attempts: 1, empList: 1, absence: 1, leaves: 1, journalList: 1, reqList: 1, statement: 1, sumGet: 1, salafList: 1, salafAll: 1, stats: 1, security: 1, bkpState: 1, rejects: 1, rejList: 1, audit: 1, printList: 1, report: 1, range: 1, photos: 1, photo: 1, getSettings: 1, swapState: 1, swapPreview: 1 };
@@ -1044,7 +1044,7 @@ var ADM_HOME_G_ = [
   ['✍️', 'تسجيل وتعديل', 'تسجيل جماعي، تدخل يدوي، إجازات وأذونات، طلبات، تبديل', ['bkp', 'man', 'calc', 'lv', 'req', 'jrn', 'swp', 'exc']],
   ['💵', 'الفلوس والقبض', 'وضع الصرف، المراجعة قبل القفل، كشف عامل، السلف، لوحة الإدارة', ['pay', 'rev', 'dash', 'stm', 'slf', 'sig', 'rep', 'prt']],
   ['👥', 'العمال والتقارير', 'العمال، أفضل العمال، رسائل الواتساب، الإحصائيات', ['emp', 'top', 'msg', 'sts', 'rng', 'pho', 'rej']],
-  ['⚙️', 'النظام والأمان', 'الإعدادات، الأرقام السرية، الأجهزة، النسخ الاحتياطي، 🔑 الصلاحية', ['lic', 'set', 'pin', 'dev', 'sec', 'bak', 'clr', 'aud', 'mst', 'hlp']]];
+  ['⚙️', 'النظام والأمان', 'الإعدادات، الأرقام السرية، الأجهزة، النسخ الاحتياطي، 🔑 الصلاحية', ['lic', 'set', 'pin', 'dev', 'sec', 'bak', 'spd', 'clr', 'aud', 'mst', 'hlp']]];
 var ADM_KW_ = { ldb: 'ريس ريسين ريّس فريق لوحه ماضغطش اترفض مرفوض لسه', pay: 'صرف قبض اتقبض مرتب مرتبات فلوس استلم', slf: 'سلفه سلف قرض صرف', abs: 'غياب غايب مجاش', late: 'تاخير متاخر بدري اضافي', out: 'انصراف ناسي نسي خروج', stm: 'كشف حساب فلوس مستحق صافي استقاله', rev: 'قبض اتقبض مراجعه قفل صافي سالب فلوس', dash: 'اداره مرتبات تكلفه مقارنه فلوس',
   bkp: 'تسجيل جماعي حضور يدوي فتره', man: 'يدوي تعديل وقت', calc: 'خصم مكافاه اضافي', lv: 'اجازه اذن راحه', req: 'طلب طلبات اجازه اذن', jrn: 'جورناليه يوميه', swp: 'تبديل شيفت نهاري ليلي',
   msg: 'واتساب رساله رسائل ارقام', top: 'افضل عمال تقييم التزام', emp: 'عامل جديد اضافه استقاله ترتيب عمال سلف', pin: 'رقم سري باسورد', prt: 'طباعه سند سندات ايصال توقيع امضاء ختم', bak: 'نسخه احتياطي تنضيف صور مساحه درايف ارشيف سنه بطء', dev: 'جهاز موبايل اجهزه', set: 'اعدادات مواعيد', exc: 'استثناء مواعيد توقيعات', sec: 'امان', sum: 'ملخص النهارده حاضر', sumd: 'ملخص يومي', sts: 'احصائيات رسم', rng: 'تقرير غياب تاخير' };
@@ -1113,6 +1113,27 @@ function admTourBar_() {
 }
 function admTourEnd_() { admTour_ = null; var o = document.getElementById('tourBar'); if (o) o.remove(); }
 function admView_(h) { document.getElementById('admView').innerHTML = h; if (typeof admApplyQ_ === 'function') admApplyQ_(); try { var w = document.getElementById('sgBarCtl'); if (w && !w.firstChild) w.innerHTML = sgModeSel_('sgBarSel'); sgCtlVis_(); if (SG_TABS_[admTab] && !admSg_.info) sgCall_({ op: 'get' }, function (d) { admSg_.info = d; sgCtlVis_(); }); } catch (e) {} }
+// ===== ⏱ سرعة السيرفر =====
+var SPD_LBL_ = { getBoard: '📋 كشف اليوم', submitAttendance: '✅ تسجيل حضور/انصراف', submitBatch: '📤 رفع تسجيلات محفوظة', initApp: '📱 فتح الصفحة', getStatus: '👤 حالة العامل', checkResolved: '🔁 فحص المشاكل', getOfflineConfig: '⚙️ إعداد الأوفلاين', myRequests: '📝 طلباتي', checkAttempt: '🔎 تأكيد محاولة', 'adminCall:ldBoard': '👥 لوحة الريّسين', 'adminCall:snapshot': '📊 ملخص النهارده', 'adminCall:bulk': '✅ تسجيل جماعي', 'adminCall:ping': '🔑 دخول الإدارة', 'adminCall:range': '📅 فترة/كشف', 'adminCall:absence': '🚫 الغياب', 'adminCall:attempts': '🧾 المحاولات', 'adminCall:punch': '✍️ تدخل يدوي' };
+function admRenderSpd_(d) {
+  var rows = (d && d.rows) || [], fmt = function (ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + ' ث' : ms + ' م.ث'; };
+  rows.sort(function (a, b) { return b.avg * b.n - a.avg * a.n; });
+  var mins = d && d.since ? Math.max(1, Math.round((d.now - d.since) / 60000)) : 0;
+  var h = '<div class="board-info">⏱ كل طلب من الموبايلات للشيت: اتعمل كام مرة، وبياخد قد إيه في المتوسط، وأبطأ مرة.' + (mins ? ' (آخر ' + (mins >= 60 ? Math.round(mins / 60) + ' ساعة' : mins + ' دقيقة') + ')' : '') + '<br>🟢 أقل من 3 ث كويس · 🟡 3–8 ث تقيل · 🔴 أكتر من 8 ث بطيء</div>';
+  if (!rows.length) h += '<div class="board-empty">لسه مفيش بيانات — استنى شوية والموبايلات شغالة وارجع هنا.</div>';
+  else {
+    h += '<div style="overflow:auto"><table class="adm-tbl" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#f1f5f9"><th style="text-align:right;padding:6px">الطلب</th><th>مرات</th><th>المتوسط</th><th>أبطأ</th><th>أكتر من 10ث</th><th>أخطاء</th></tr>';
+    rows.forEach(function (r) {
+      var dot = r.avg < 3000 ? '🟢' : r.avg < 8000 ? '🟡' : '🔴';
+      h += '<tr style="border-top:1px solid #e5e7eb"><td style="padding:6px">' + dot + ' ' + esc_(SPD_LBL_[r.k] || r.k) + '<br><small class="jb">' + esc_(r.k) + '</small></td><td style="text-align:center">' + r.n + '</td><td style="text-align:center"><b>' + fmt(r.avg) + '</b></td><td style="text-align:center">' + fmt(r.mx) + '</td><td style="text-align:center">' + (r.s || '—') + '</td><td style="text-align:center;color:' + (r.e ? '#b91c1c' : '#64748b') + '">' + (r.e || '—') + '</td></tr>' +
+        (r.le ? '<tr><td colspan="6" style="padding:2px 6px 8px;color:#b91c1c;font-size:12px">آخر خطأ: ' + esc_(r.le) + '</td></tr>' : '');
+    });
+    h += '</table></div>';
+  }
+  h += '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn-primary" onclick="admGo(\'spd\')">🔄 تحديث</button><button class="chip" onclick="if(confirm(\'تبدأ العدّ من جديد؟\'))admCall(\'perfReset\',{},admRenderSpd_)">♻️ ابدأ من جديد</button></div>' +
+    '<div class="jb" style="margin-top:6px">صوّر الصفحة دي وابعتها للمطوّر بعد يوم شغل عادي — بيبيّن بالظبط أنهي شاشة محتاجة تتسرّع.</div>';
+  admView_(h);
+}
 function admGo(tab) {
   if (!admRevAl_ && admRole_ === 'main') { admRevAl_ = 1; setTimeout(admRevAlerts_, 1500); }
   if (!admTabOk_(tab)) tab = 'sum';
@@ -1133,6 +1154,7 @@ function admGo(tab) {
   else if (tab === 'rej') admRenderRej_();
   else if (tab === 'sig') admRenderSig_();
   else if (tab === 'calc') admRenderCalc_();
+  else if (tab === 'spd') { admView_('<div class="board-empty">جارٍ التحميل...</div>'); admCall('perf', {}, admRenderSpd_); }
   else if (tab === 'aud') { admView_('<div class="board-empty">جارٍ التحميل...</div>'); admCall('audit', {}, admRenderAud_); }
   else if (tab === 'rep') admRenderRep_();
   else if (tab === 'rng') admRenderRng_();
