@@ -1732,7 +1732,7 @@ function admShowPho(i) {
 var admMn_ = { multi: false, sel: {} };
 function admRenderMan_() {
   var M = admMn_.multi;
-  var h = '<div class="adm-sec" style="border-top:none;margin-top:0">تسجيل حضور/انصراف بدل العامل</div>' +
+  var h = admIoBox_() + '<div class="adm-sec">تسجيل حضور/انصراف بدل العامل</div>' +
     '<div style="display:flex;gap:6px;margin:4px 0 8px"><button class="chip' + (M ? '' : ' on') + '" onclick="admMnMode_(false)">👤 عامل واحد</button><button class="chip' + (M ? ' on' : '') + '" onclick="admMnMode_(true)">👥 أكتر من اسم</button></div>';
   if (!M) h += '<label class="adm-lbl">العامل</label><select id="admName">' + admNamesOpts_() + '</select>';
   else h += '<label class="adm-lbl">العمال — علّم على اللي عايزهم <span id="mnCnt" class="jb"></span></label>' + admSearchBox_() +
@@ -1754,6 +1754,101 @@ function admRenderMan_() {
   if (M) admMnList_();
 }
 function admMnMode_(m) { admMn_.multi = m; admRenderMan_(); }
+// ===== 🔎 اللي سجّلوا: فلتر بالتسجيل + تعديل الميعاد / تسجيل الانصراف لكذا اسم =====
+var admIo_ = { from: '', to: '', f: 'in', rows: null, sel: {}, act: 'out', how: 'default', open: false };
+function admIoBox_() {
+  var I = admIo_, t = todayISO_();
+  if (!I.from) I.from = t;
+  var F = [['in', '📥 حضور بس (من غير انصراف)'], ['both', '✅ حضور وانصراف'], ['out', '🚪 انصراف بس'], ['all', '👥 كل اللي سجّلوا']];
+  var h = '<details id="ioBox"' + (I.open ? ' open' : '') + ' ontoggle="admIo_.open=this.open" style="background:#f0f9ff;border:1px solid #7dd3fc;border-radius:12px;padding:8px 10px;margin:0 0 10px">' +
+    '<summary style="cursor:pointer;font-weight:bold">🔎 اللي سجّلوا — عدّل الميعاد أو سجّل انصراف</summary>' +
+    '<div class="jb" style="margin:4px 0">اختار اليوم (أو فترة) ونوع التسجيل، وبعدين علّم على اسم أو أكتر. 🌙 الليلي بيظهر بيوم <b>بداية</b> الشيفت.</div>' +
+    '<div style="display:flex;gap:6px"><label style="flex:1" class="adm-lbl">من<input type="date" id="ioFrom" value="' + I.from + '" max="' + t + '"></label><label style="flex:1" class="adm-lbl">إلى (اختياري)<input type="date" id="ioTo" value="' + (I.to || '') + '" max="' + t + '"></label></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + F.map(function (x) { return '<button class="chip' + (I.f === x[0] ? ' on' : '') + '" onclick="admIo_.f=\'' + x[0] + '\';admIoLoad_()">' + x[1] + '</button>'; }).join('') + '</div>' +
+    '<div id="ioList"></div></details>';
+  if (I.rows) setTimeout(admIoPaint_, 0);
+  return h;
+}
+function admIoLoad_() {
+  var I = admIo_; I.from = admVal_('ioFrom') || todayISO_(); I.to = admVal_('ioTo') || '';
+  var to = I.to && I.to !== I.from ? I.to : I.from;
+  if (to < I.from) { var s = I.from; I.from = to; to = s; }
+  if (admDates_(I.from, to).length > 31) { admMsg('أقصى فترة 31 يوم.', true); return; }
+  I.sel = {}; I.rows = null; admRenderMan_();
+  var el = document.getElementById('ioList'); if (el) el.innerHTML = '<div class="board-empty">⏳ بيدوّر...</div>';
+  admCall('range', { from: I.from, to: to }, function (d) {
+    var rows = [];
+    ['نهاري', 'ليلي', 'إدارة'].forEach(function (k) {
+      ((d.shifts || {})[k] || []).forEach(function (w) {
+        (w.dl || []).forEach(function (x) {
+          var inT = x[1] || '', outT = x[2] || '';
+          if (!inT && !outT) return;
+          rows.push({ name: w.name, dept: k, leader: w.leader || '', date: x[0], inT: inT, outT: outT });
+        });
+      });
+    });
+    rows.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.dept + a.name < b.dept + b.name ? -1 : 1); });
+    I.rows = rows; admIoPaint_();
+  });
+}
+function admIoKey_(r) { return r.date + '|' + r.name; }
+function admIoShown_() {
+  var I = admIo_; if (!I.rows) return [];
+  return I.rows.filter(function (r) { return I.f === 'all' ? true : I.f === 'in' ? (r.inT && !r.outT) : I.f === 'out' ? (!r.inT && r.outT) : (r.inT && r.outT); });
+}
+function admIoPaint_() {
+  var el = document.getElementById('ioList'); if (!el) return;
+  var I = admIo_, rows = admIoShown_(), today = todayISO_();
+  var n = rows.filter(function (r) { return I.sel[admIoKey_(r)]; }).length;
+  var h = '<div class="board-info">لقيت <b>' + rows.length + '</b>' + (I.f === 'in' ? ' سجّلوا حضور بس' : '') + ' — متعلّم <b id="ioCnt">' + n + '</b></div>';
+  if (!rows.length) { el.innerHTML = h + '<div class="board-empty">مفيش حد ✅</div>'; return; }
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0"><button class="chip" onclick="admIoAll_(true)">✅ علّم الكل</button><button class="chip" onclick="admIoAll_(false)">⬜ ولا حاجة</button></div>' +
+    '<div style="max-height:300px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px;padding:2px 8px;background:#fff">';
+  rows.forEach(function (r) {
+    var k = admIoKey_(r), night = r.dept === 'ليلي' && r.date === today && !r.outT;
+    h += '<label style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #f1f5f9;padding:6px 0"><input type="checkbox" class="io-cb" data-k="' + esc_(k) + '"' + (I.sel[k] ? ' checked' : '') + ' onchange="admIo_.sel[this.getAttribute(\'data-k\')]=this.checked;admIoCnt_()" style="width:20px;height:20px">' +
+      '<span><b>' + esc_(r.name) + '</b> <span class="jb">' + esc_(r.dept) + (r.leader ? ' · ' + esc_(r.leader) : '') + ' · ' + esc_(r.date.slice(5)) + '</span><br><span class="jb">📥 حضور: <b>' + (r.inT || '—') + '</b> · 🚪 انصراف: <b>' + (r.outT || '—') + '</b>' + (night ? ' · 🌙 لسه جوه الشيفت' : '') + '</span></span></label>';
+  });
+  h += '</div>';
+  var A = [['in', '✏️ عدّل ميعاد الحضور'], ['out', '🚪 سجّل / عدّل الانصراف'], ['both', '✏️🚪 الاتنين']];
+  h += '<div style="background:#fff;border-radius:10px;padding:8px;margin-top:8px"><b>هتعمل إيه للمتعلّمين؟</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' +
+    A.map(function (x) { return '<button class="chip' + (I.act === x[0] ? ' on' : '') + '" onclick="admIo_.act=\'' + x[0] + '\';admIoPaint_()">' + x[1] + '</button>'; }).join('') + '</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="chip' + (I.how === 'default' ? ' on' : '') + '" onclick="admIo_.how=\'default\';admIoPaint_()">📌 الميعاد الافتراضي</button><button class="chip' + (I.how === 'custom' ? ' on' : '') + '" onclick="admIo_.how=\'custom\';admIoPaint_()">✍️ وقت أختاره</button></div>';
+  if (I.how === 'custom') {
+    if (I.act !== 'out') h += '<label class="adm-lbl">📥 وقت الحضور<input type="time" id="ioTin" value="' + (I.tin || '08:00') + '" onchange="admIo_.tin=this.value"></label>';
+    if (I.act !== 'in') h += '<label class="adm-lbl">🚪 وقت الانصراف<input type="time" id="ioTout" value="' + (I.tout || '19:00') + '" onchange="admIo_.tout=this.value"></label>';
+  } else h += '<div class="jb">📌 الافتراضي = ميعاد بداية/نهاية الشيفت بتاع كل عامل (النهاري غير الليلي).</div>';
+  h += '<label class="adm-lbl">ملاحظة (اختياري)</label><input type="text" id="ioNote" placeholder="مثال: نسي يسجّل انصراف" value="' + esc_(I.note || '') + '" oninput="admIo_.note=this.value">' +
+    '<button class="btn-primary" onclick="admIoGo_()">✅ نفّذ على المتعلّمين</button><div id="ioProg" class="board-info" style="display:none"></div></div>';
+  el.innerHTML = h;
+}
+function admIoCnt_() { var c = document.getElementById('ioCnt'); if (c) c.textContent = admIoShown_().filter(function (r) { return admIo_.sel[admIoKey_(r)]; }).length; }
+function admIoAll_(on) { admIoShown_().forEach(function (r) { admIo_.sel[admIoKey_(r)] = on; }); admIoPaint_(); }
+function admIoGo_() {
+  if (admBpBusy_) return;
+  var I = admIo_, rows = admIoShown_().filter(function (r) { return I.sel[admIoKey_(r)]; });
+  if (!rows.length) { admMsg('علّم على اسم واحد على الأقل.', true); return; }
+  var tin = I.how === 'custom' ? admVal_('ioTin') : '', tout = I.how === 'custom' ? admVal_('ioTout') : '';
+  if (I.how === 'custom' && ((I.act !== 'out' && !/^\d{1,2}:\d{2}$/.test(tin)) || (I.act !== 'in' && !/^\d{1,2}:\d{2}$/.test(tout)))) { admMsg('اختار الوقت.', true); return; }
+  var items = [];
+  rows.forEach(function (r) {
+    (I.act === 'both' ? ['in', 'out'] : [I.act]).forEach(function (ty) {
+      var it = { name: r.name, type: ty, date: r.date }; if (I.how === 'custom') it.time = ty === 'in' ? tin : tout; items.push(it);
+    });
+  });
+  var what = I.act === 'in' ? 'تعديل ميعاد الحضور' : I.act === 'out' ? 'تسجيل/تعديل الانصراف' : 'تعديل الحضور والانصراف';
+  var when = I.how === 'custom' ? (I.act === 'in' ? tin : I.act === 'out' ? tout : 'حضور ' + tin + ' وانصراف ' + tout) : 'بالميعاد الافتراضي';
+  if (!confirm(what + ' لـ ' + rows.length + ' (' + rows.slice(0, 6).map(function (r) { return r.name + ' ' + r.date.slice(5); }).join('، ') + (rows.length > 6 ? '…' : '') + ') ' + when + '؟\n(اللي متسجّل هيتبدّل بالوقت الجديد)')) return;
+  var prog = document.getElementById('ioProg'); prog.style.display = '';
+  var note = I.note ? '🔎 تعديل يدوي — ' + I.note : '🔎 تعديل يدوي';
+  admBpBusy_ = true;
+  admBulkRun_(items, function (ch) { return { items: ch, mode: I.how === 'custom' ? 'first' : 'default', time: '', noMove: 1, note: note }; }, prog, function (R) {
+    admBpBusy_ = false; var bad = R.fails.length || R.left.length;
+    var sm = (bad ? '⚠️ ' : '✅ ') + 'اتعمل ' + (R.ok + R.already) + ' من ' + items.length + (R.left.length ? ' — فاضل ' + R.left.length + ' بسبب ضغط السيستم (دوس تاني)' : '') + (R.fails.length ? ' — فشل: ' + R.fails.slice(0, 6).join(' | ') : '');
+    admMsg(sm, bad);
+    setTimeout(admIoLoad_, 400);   // نحدّث القايمة بالأوقات الجديدة
+  });
+}
 function admMnList_() {
   var el = document.getElementById('mnList'); if (!el) return;
   el.innerHTML = cachedEmployees.map(function (e) { return '<div data-nm="' + esc_(e.name) + '"><label style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #f1f5f9;padding:6px 0"><input type="checkbox" class="mn-cb" value="' + esc_(e.name) + '"' + (admMn_.sel[e.name] ? ' checked' : '') + ' onchange="admMn_.sel[this.value]=this.checked;admMnCnt_()" style="width:20px;height:20px">' + admSer_(e.name, true) + '<span>' + esc_(e.name) + '</span><span class="jb">' + esc_(e.dept || '') + (e.leader ? ' · ' + esc_(e.leader) : '') + '</span></label></div>'; }).join('');
