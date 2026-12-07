@@ -1777,7 +1777,7 @@ function admRenderMan_() {
 }
 function admMnMode_(m) { admMn_.multi = m; admRenderMan_(); }
 // ===== 🔎 اللي سجّلوا: فلتر بالتسجيل + تعديل الميعاد / تسجيل الانصراف لكذا اسم =====
-var admIo_ = { from: '', to: '', f: 'in', rows: null, sel: {}, act: 'out', how: 'default', open: false };
+var admIo_ = { from: '', to: '', f: 'in', rows: null, sel: {}, act: 'out', how: 'default', open: false, dept: '', ld: '', q: '' };
 function admIoBox_() {
   var I = admIo_, t = todayISO_();
   if (!I.from) I.from = t;
@@ -1816,14 +1816,32 @@ function admIoLoad_() {
 function admIoKey_(r) { return r.date + '|' + r.name; }
 function admIoShown_() {
   var I = admIo_; if (!I.rows) return [];
-  return I.rows.filter(function (r) { return I.f === 'all' ? true : I.f === 'in' ? (r.inT && !r.outT) : I.f === 'out' ? (!r.inT && r.outT) : (r.inT && r.outT); });
+  var q = admNorm_(String(I.q || '').trim());
+  return I.rows.filter(function (r) {
+    if (I.dept && r.dept !== I.dept) return false;
+    if (I.ld && r.leader !== I.ld) return false;
+    if (q && admNorm_(r.name).indexOf(q) === -1) return false;
+    return I.f === 'all' ? true : I.f === 'in' ? (r.inT && !r.outT) : I.f === 'out' ? (!r.inT && r.outT) : (r.inT && r.outT);
+  });
 }
 function admIoPaint_() {
   var el = document.getElementById('ioList'); if (!el) return;
   var I = admIo_, rows = admIoShown_(), today = todayISO_();
   var n = rows.filter(function (r) { return I.sel[admIoKey_(r)]; }).length;
-  var h = '<div class="board-info">لقيت <b>' + rows.length + '</b>' + (I.f === 'in' ? ' سجّلوا حضور بس' : '') + ' — متعلّم <b id="ioCnt">' + n + '</b></div>';
+  // 🔎 فلاتر: الشيفت + الريّس + اسم (العدد جنب كل فلتر = حسب نوع التسجيل المختار)
+  var base = I.rows.filter(function (r) { return I.f === 'all' ? true : I.f === 'in' ? (r.inT && !r.outT) : I.f === 'out' ? (!r.inT && r.outT) : (r.inT && r.outT); });
+  var cnt = function (fn) { return base.filter(fn).length; }, lds = [];
+  base.forEach(function (r) { if (r.leader && lds.indexOf(r.leader) === -1 && (!I.dept || r.dept === I.dept)) lds.push(r.leader); });
+  if (I.ld && lds.indexOf(I.ld) === -1) I.ld = '';
+  var chip = function (on, js, lbl) { return '<button class="chip' + (on ? ' on' : '') + '" onclick="' + js + ';admIoPaint_()">' + lbl + '</button>'; };
+  var fh = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + chip(!I.dept, "admIo_.dept=''", '👥 الكل ' + base.length) +
+    [['نهاري', '☀️'], ['ليلي', '🌙'], ['إدارة', '🏢']].map(function (d) { var n = cnt(function (r) { return r.dept === d[0]; }); return n ? chip(I.dept === d[0], "admIo_.dept='" + d[0] + "'", d[1] + ' ' + d[0] + ' ' + n) : ''; }).join('') + '</div>';
+  if (lds.length) fh += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + chip(!I.ld, "admIo_.ld=''", 'كل الريّسين') +
+    lds.map(function (l) { return chip(I.ld === l, "admIo_.ld=" + JSON.stringify(l).replace(/"/g, '&quot;'), '👷 ' + esc_(l) + ' ' + cnt(function (r) { return r.leader === l && (!I.dept || r.dept === I.dept); })); }).join('') + '</div>';
+  fh += '<input type="search" placeholder="🔍 دوّر باسم" value="' + esc_(I.q || '') + '" oninput="admIo_.q=this.value;clearTimeout(admIo_.qt);admIo_.qt=setTimeout(function(){admIoPaint_();var x=document.getElementById(\'ioQ\');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length);}},350)" id="ioQ" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;margin:4px 0">';
+  var h = fh + '<div class="board-info">لقيت <b>' + rows.length + '</b>' + (I.f === 'in' ? ' سجّلوا حضور بس' : '') + ' — متعلّم <b id="ioCnt">' + n + '</b></div>';
   if (!rows.length) { el.innerHTML = h + '<div class="board-empty">مفيش حد ✅</div>'; return; }
+  rows = rows;
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0"><button class="chip" onclick="admIoAll_(true)">✅ علّم الكل</button><button class="chip" onclick="admIoAll_(false)">⬜ ولا حاجة</button></div>' +
     '<div style="max-height:300px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px;padding:2px 8px;background:#fff">';
   rows.forEach(function (r) {
