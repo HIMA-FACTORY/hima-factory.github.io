@@ -750,7 +750,7 @@ function renderEmployees_(list) {
     sel.onchange = refreshStatus;
     loadBoard_();
     if (boardBg_) clearInterval(boardBg_);
-    boardBg_ = setInterval(function () { if (!document.hidden && document.getElementById('boardCard').classList.contains('hidden')) loadBoard_(); }, 60000);
+    boardBg_ = setInterval(function () { if (!document.hidden && document.getElementById('boardCard').classList.contains('hidden')) loadBoard_(); }, 120000);   // ⚡ كل دقيقتين في الخلفية (كان دقيقة)
   }
 }
 
@@ -878,7 +878,7 @@ function openBoard() {
   var s = document.getElementById('boardSearch'); if (s) s.value = '';
   renderBoard_(); loadBoard_();
   if (boardTimer_) clearInterval(boardTimer_);
-  boardTimer_ = setInterval(function () { if (!boardDay_) loadBoard_(); }, 30000);
+  boardTimer_ = setInterval(function () { if (!boardDay_ && !document.hidden) loadBoard_(); }, 60000);   // ⚡ كل دقيقة ولما الشاشة ظاهرة بس (كان 30 ث حتى والموبايل مقفول)
 }
 function closeBoard() {
   if (boardTimer_) { clearInterval(boardTimer_); boardTimer_ = null; }
