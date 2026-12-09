@@ -1,4 +1,4 @@
-const V='turs-mill-v29';const CORE=["./", "./index.html", "./icon-192.png", "./icon-512.png"];
+const V='turs-mill-v30';const CORE=["./", "./index.html", "./icon-192.png", "./icon-512.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x.indexOf('turs-mill-')===0).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 const M=r=>caches.open(V).then(c=>c.match(r));
