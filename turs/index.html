@@ -219,7 +219,7 @@ function losses(L){
  const out=[];
  L.forEach(s=>{
   s.starts.forEach(x=>out.push({cat:'إقلاع',cause:'إقلاع (من التشغيل لأول أرز)',mach:'',min:x.min,at:x.at,day:s.day,shift:s.shift,op:s.op}));
-  (s.reduced||[]).forEach(x=>{const m=x.min*((s.partialPct!=null?s.partialPct:50)/100);if(m>0)out.push({cat:'شغال جزئي',cause:'جزئي — '+(x.cause||x.mach||'طاقة مخفضة'),mach:x.mach,min:m,at:x.at,day:s.day,shift:s.shift,op:s.op,note:x.note})});
+  (s.reduced||[]).forEach(x=>{const pp=s.partialPct!=null?s.partialPct:50,MP=s.machPct||{},ms=String(x.mach||'').split(' + ').filter(Boolean),pc=ms.length?Math.min(100,ms.reduce((a,k)=>a+(MP[k]!=null?MP[k]:pp),0)):pp,m=x.min*(pc/100);if(m>0)out.push({cat:'شغال جزئي',cause:'جزئي — '+(x.cause||x.mach||'طاقة مخفضة'),mach:x.mach,min:m,at:x.at,day:s.day,shift:s.shift,op:s.op,note:x.note})});
   s.idles.forEach(x=>out.push({cat:'شغال بدون إنتاج',carried:x.carried,cause:'بدون إنتاج — '+(x.after||x.cause||'بدون سبب'),mach:'',min:x.min,at:x.at,day:s.day,shift:s.shift,op:s.op,note:x.note}));
   s.stops.forEach(x=>{const dl=Math.min(x.delay||0,x.min);
    if(x.min-dl>0)out.push({cat:'توقف إنتاج',carried:x.carried,cause:x.cause||'أخرى',mach:x.mach,min:x.min-dl,at:x.at,day:s.day,shift:s.shift,op:s.op,note:x.note});
@@ -485,7 +485,7 @@ function wireMach(effectId){
   document.querySelectorAll('#m_box .chipb,#m_rec .chipb').forEach(b=>b.classList.toggle('on',sel0.includes(b.dataset.v)));
   $('#m_show').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>pickM(b.dataset.x))};
  const pickM=n=>{const i=sel0.indexOf(n);if(i>=0)sel0.splice(i,1);else sel0.push(n);show();
-  const m=D.mach.find(x=>x.name===sel0[0]);if(m&&m.effect&&effectId)setChip(effectId.replace('#',''),m.effect)};
+  if(effectId)applyFx(effectId.replace('#',''),sel0.slice())};
  document.querySelector('.chips[data-for="m_stage"]').addEventListener('pick',e=>{$('#m_box').innerHTML=`<div class="lbl">الماكينة</div><div class="chips">${D.mach.filter(m=>m.stage===e.detail).map(m=>`<button type="button" class="chipb${sel0.includes(m.name)?' on':''}" data-v="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>`;$('#m_box .chips').onclick=ev=>{const b=ev.target.closest('.chipb');if(b)pickM(b.dataset.v)}});
  if($('#m_rec'))$('#m_rec').onclick=ev=>{const b=ev.target.closest('.chipb');if(b)pickM(b.dataset.v)};
  show();
@@ -598,10 +598,13 @@ function roundDo(k,c,j){const C=RCFG[k],lv=C.levels[j];PHOTO=null;if(j===0){roun
 const renderCrew=()=>{renderRounds('crew');renderRounds('spots');renderRounds('pm');renderHand()};
 
 /* ---------- استلام وتسليم نظافة المصنع ---------- */
-function handCard(){return (D.spots||[]).length||ROLE==='fore'?`<div class="card" style="border:2px solid #00838f"><h2>🧽 نظافة المصنع — الاستلام والتسليم</h2><div id="hand"></div></div>`:''}
-function renderHand(){const b=$('#hand');if(!b)return;const H=D.cleanHand||{},row=(t,ic,lbl,okL,badL)=>{const x=H[t],mine=x&&sameShift(x);
+function handCard(side){if(!((D.spots||[]).length||ROLE==='fore'))return '';const ttl=side==='out'?'📤 تسليم الوردية':side==='in'?'📥 استلام الوردية':'🧽 نظافة المصنع — الاستلام والتسليم';return `<div class="card" style="border:2px solid #00838f"><h2>${ttl}</h2><div id="hand${side?'_'+side:''}" data-side="${side||''}"></div></div>`}
+function renderHand(){['#hand','#hand_in','#hand_out'].forEach(id=>{const b=$(id);if(b)renderHand1(b,b.dataset.side||'')})}
+function renderHand1(b,side){const H=D.cleanHand||{},row=(t,ic,lbl,okL,badL)=>{const x=H[t],mine=x&&sameShift(x);
   return `<div style="margin-bottom:10px"><div class="lbl">${ic} ${lbl}</div>${mine?`<p class="note" style="margin:4px 0"><b class="${/مش/.test(x.level)?'bad':'good'}">${/مش/.test(x.level)?'❌':'✅'} ${esc(x.level)}</b>${x.note?' — '+esc(x.note):''} · ${hm(x.at)}</p>`:`<div class="ckbtns" style="grid-template-columns:1fr 1fr"><button type="button" class="ckb ckb0" data-h="${t}" data-v="نضيف">✅ ${okL}</button><button type="button" class="ckb ckb2" data-h="${t}" data-v="مش نضيف">❌ ${badL}</button></div>`}</div>`};
- b.innerHTML=row('نظافة استلام','📥','استلام الوردية: المصنع كان نضيف؟','استلمته نضيف','استلمته مش نضيف')+row('نظافة تسليم','📤','تسليم الوردية: سلّمت المصنع نضيف؟','سلّمته نضيف','مش نضيف')+'<p class="note" style="margin:0">لو استلمت المصنع مش نضيف سجّله فورًا، عشان يتحسب على الوردية اللي سلّمت.</p>';
+ const rIn=row('نظافة استلام','📥','المصنع كان نضيف؟','استلمته نضيف','استلمته مش نضيف'),rOut=row('نظافة تسليم','📤','سلّمت المصنع نضيف؟','سلّمته نضيف','مش نضيف'),fo=ROLE==='fore';
+ b.innerHTML=side==='in'?rIn+(fo?hasiRow('in'):'')+'<p class="note" style="margin:0">لو استلمت حاجة مش تمام سجّلها فورًا، عشان تتحسب على الوردية اللي سلّمت.</p>':side==='out'?rOut+(fo?hasiRow('out'):''):rIn+rOut+'<p class="note" style="margin:0">لو استلمت المصنع مش نضيف سجّله فورًا، عشان يتحسب على الوردية اللي سلّمت.</p>';
+ b.querySelectorAll('[data-hs]').forEach(x=>x.onclick=()=>hasiDo(x.dataset.hs,x.dataset.v));
  b.querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>handDo(x.dataset.h,x.dataset.v))}
 function handDo(t,val){const save=(where,note)=>{const ts=NOW(),cu=D.cur||{};pushEvent({type:t,cause:val,mach:where||'',note:note||'',ts,photo:PHOTO||undefined});(D.cleanHand=D.cleanHand||{})[t]={at:ts,level:val,by:NAME,note:[where,note].filter(String).join(' — '),day:cu.day,shift:cu.shift};LS.set('init',D);renderHand()};
  PHOTO=null;if(val==='نضيف'){save();return}
@@ -770,11 +773,21 @@ setInterval(()=>{if($('#pwbox'))renderPower()},20000);
 
 /* ---------- متابعة البادي (رئيس العمال) ---------- */
 const PADDY_ST=[['c-off','⚪ لا يوجد بادي','في المخزن الرئيسي','لا يوجد بادي في المخزن الرئيسي'],['c-stop','🔴 إهمال من العمال','البادي موجود والعمال مقصّرين','إهمال من العمال'],['c-part','🟠 الشيفت السابق ساب الحاسي فاضية','استلمت الحاسي فاضية','الشيفت السابق ترك الحاسي فاضية'],['c-run','🟢 سلّمت الحاسي مليانة','بالبادي للوردية اللي بعدي','تم تسليم الحاسي مليانة بالبادي']];
-function paddyCard(){return `<div class="card"><h2>🌾 متابعة البادي (الحاسي)</h2><div class="stgrid">${PADDY_ST.map((p,i)=>`<button class="st ${p[0]}" data-ps="${i}"><b>${p[1]}</b><small>${p[2]}</small></button>`).join('')}</div><div id="pslist" class="open"></div></div>`}
+function paddyCard(){return `<div class="card"><h2>🌾 متابعة البادي (الحاسي)</h2><div class="stgrid">${PADDY_ST.map((p,i)=>i>1?'':`<button class="st ${p[0]}" data-ps="${i}"><b>${p[1]}</b><small>${p[2]}</small></button>`).join('')}</div><div id="pslist" class="open"></div></div>`}
 function renderPaddySt(){const b=$('#pslist');if(!b)return;b.innerHTML=(D.paddySt||[]).slice(0,4).map(x=>`<div><span>${sameShift(x)?NUM(x.n)+' ':''}<b>${esc(x.st)}</b>${x.by?' · '+esc(x.by):''}${x.note?' — '+esc(x.note):''}</span><small>من ${ago(x.at)}</small></div>`).join('')}
 function wirePaddySt(){document.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{const p=PADDY_ST[+b.dataset.ps];
  const req=needPhoto('الحاسي');modal(p[1],`<p class="note wide">${esc(p[3])}</p>`+txt('n','ملاحظة (اختياري)','',1)+photoField(req),()=>{if(req&&!PHOTO)return 'صوّر الحاسي الأول — التصوير هنا إجباري';const ts=NOW(),cu=D.cur||{},n0=(D.paddySt||[]).filter(sameShift).length+1;pushEvent({type:'متابعة البادي',cause:p[3],note:v('#n'),ts,photo:PHOTO||undefined});(D.paddySt=D.paddySt||[]).unshift({at:ts,st:p[3],by:NAME,note:v('#n'),n:n0,day:cu.day,shift:cu.shift});LS.set('init',D);renderPaddySt();toast('اتسجلت المتابعة رقم '+n0+' في الوردية ✓')},'تسجيل');wirePhoto()})}
 
+/* ---------- الحاسي: استلام وتسليم (فاضية / مليانة) + صورة حسب الإدارة ---------- */
+const HASI={in:[['مليانة','استلمت الحاسي مليانة','✅'],['فاضية','الشيفت السابق ترك الحاسي فاضية','❌']],out:[['مليانة','تم تسليم الحاسي مليانة بالبادي','✅'],['فاضية','سلّمت الحاسي فاضية','❌']]};
+const hasiDone=side=>(D.paddySt||[]).find(x=>sameShift(x)&&HASI[side].some(o=>o[1]===x.st));
+const hpMode=k=>((D.handPhoto||{})[k])||'opt';
+function hasiRow(side){const x=hasiDone(side),L=side==='in'?'🌾 استلام الحاسي':'🌾 تسليم الحاسي';
+ return `<div style="margin-bottom:10px"><div class="lbl">${L}</div>${x?`<p class="note" style="margin:4px 0"><b class="${/فاضية/.test(x.st)?'bad':'good'}">${/فاضية/.test(x.st)?'❌':'✅'} ${esc(x.st)}</b> · ${hm(x.at)}</p>`:`<div class="ckbtns" style="grid-template-columns:1fr 1fr">${HASI[side].map(o=>`<button type="button" class="ckb ${o[2]==='✅'?'ckb0':'ckb2'}" data-hs="${side}" data-v="${o[0]}">${o[2]} ${o[0]}</button>`).join('')}</div>`}</div>`}
+function hasiAsk(side){modal(side==='in'?'🌾 استلام الحاسي':'🌾 تسليم الحاسي',`<div class="wide ckbtns" style="grid-template-columns:1fr 1fr">${HASI[side].map(o=>`<button type="button" class="ckb ${o[2]==='✅'?'ckb0':'ckb2'}" data-hq="${o[0]}">${o[2]} ${o[0]}</button>`).join('')}</div>`,()=>{},'قفل');document.querySelectorAll('[data-hq]').forEach(b=>b.onclick=()=>{$('#modal').innerHTML='';hasiDo(side,b.dataset.hq)})}
+function hasiDo(side,val){const o=HASI[side].find(x=>x[0]===val);if(!o)return;const pm=hpMode(side==='in'?'hasiIn':'hasiOut'),req=pm==='req';PHOTO=null;
+ modal('🌾 '+(side==='in'?'استلام':'تسليم')+' الحاسي — '+val,`<p class="note wide">${esc(o[1])}</p>`+txt('n','ملاحظة (اختياري)','',1)+(pm==='off'?'':photoField(req)),()=>{if(req&&!PHOTO)return 'صوّر الحاسي الأول — التصوير هنا إجباري';const ts=NOW(),cu=D.cur||{},n0=(D.paddySt||[]).filter(sameShift).length+1;
+  pushEvent({type:'متابعة البادي',cause:o[1],note:v('#n'),ts,photo:PHOTO||undefined});(D.paddySt=D.paddySt||[]).unshift({at:ts,st:o[1],by:NAME,note:v('#n'),n:n0,day:cu.day,shift:cu.shift});LS.set('init',D);renderHand();renderPaddySt();setTimeout(todo,100)},'تسجيل');if(pm!=='off')wirePhoto()}
 /* ---------- برنامج تنظيف الحاسي ---------- */
 const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const wdOf=d=>new Date(d+'T12:00:00Z').getUTCDay();
@@ -798,17 +811,27 @@ setInterval(()=>{if($('#clean'))renderClean()},60000);
 let FT=LS.get('ftab','run');
 function foreView(){
  $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${stepArrive()}
- <div class="stepw">${stepH(2,'استلام المصنع: نضيف ولا لأ؟')}${handCard()}</div>
+ <div class="stepw">${stepH(2,'الاستلام: المصنع والحاسي')}${handCard('in')}</div>
  <div class="stepw">${stepH(3,'عليك دلوقتي','بالترتيب — اللي تخلصه يختفي')}<div id="todo"></div><div id="pwbox"></div></div>
- <div class="stepw">${stepH(4,'متابعة البادي والكهرباء')}${paddyCard()}<div class="card"><button class="big blue" id="fpw" style="width:100%">⚡ حدث كهرباء (انقطاع / تذبذب)</button></div></div>
+ <div class="stepw">${stepH(4,'متابعة البادي والكهرباء')}${paddyCard()}${cleanCard()}<div class="card"><button class="big blue" id="fpw" style="width:100%">⚡ حدث كهرباء (انقطاع / تذبذب)</button></div></div>
+ <div class="stepw">${stepH(5,'نهاية الوردية: التسليم')}${handCard('out')}</div>
  ${moreBox(bagsCard())}${msgBtn()}
- ${moreBox(checksCard()+crewCard()+spotsCard()+cleanCard()+voltCard()+pmCard(),'📂 كل المواعيد بالتفصيل')}${myEvalCard()}<span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
+ <div hidden>${checksCard()+crewCard()+spotsCard()+voltCard()+pmCard()}</div>${myEvalCard()}<span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
  window.__ftShow=null;$('#fpw').onclick=OPA.power;wireSteps();
  renderOpen();renderChecks();renderCrew();renderVolt();loadBags();loadMyEval();wirePaddySt();renderPaddySt();renderClean();renderPower();setTimeout(todo,600);
 }
 
 /* ---------- رابط المشغل ---------- */
 const EFFECTS=['وقّفت الإنتاج','طاقة مخفضة','ما أثرتش'];
+/* تأثير كل ماكينة من الإدارة: الأثر الافتراضي + الاختيارات اللي تظهر للمشغل + نسبة الطاقة الضايعة (الافتراضي: ما أثرتش) */
+const FXL={stop:'وقّفت الإنتاج',partial:'طاقة مخفضة',none:'ما أثرتش'};
+function mfx(n){const f=(D.machFx||{})[n]||{};return{fx:FXL[f.fx]?f.fx:'none',pct:f.fx==='stop'?100:(f.pct!=null&&f.pct!==''?+f.pct:(D.partialPct||50)),opts:(f.opts||[]).filter(o=>FXL[o]).length?f.opts.filter(o=>FXL[o]):['stop','partial','none']}}
+function applyFx(efId,names){const g=document.querySelector(`.chips[data-for="${efId}"]`);if(!g)return;names=(names||[]).filter(Boolean);
+ if(!names.length){g.querySelectorAll('.chipb').forEach(b=>b.hidden=false);return}
+ const F=names.map(mfx),R={stop:3,partial:2,none:1},al=new Set();F.forEach(f=>f.opts.forEach(o=>al.add(o)));
+ const best=F.reduce((a,f)=>R[f.fx]>R[a]?f.fx:a,'none'),def=al.has(best)?best:[...al].sort((a,b)=>R[b]-R[a])[0];
+ g.querySelectorAll('.chipb').forEach(b=>{const k=Object.keys(FXL).find(x=>FXL[x]===b.dataset.v);b.hidden=k?!al.has(k):false});
+ setChip(efId,FXL[def])}
 /* تسجيل عطل أو مشكلة: السبب ← العطل ← الماكينة ← الأثر على الإنتاج (وقف كامل / طاقة مخفضة / ما أثرش) */
 function faultModal(running,def){const title=running?'⚠ عطل أو مشكلة':'⏸ توقف '+((D.state||{}).line==='إقلاع'?'قبل الإنتاج':'المصنع');
  modal(title,chips('c','السبب',D.causes)+qfHtml()+stagesHtml()+(running?chips('ef','أثرها على الإنتاج',EFFECTS,def):'')+chips('wh','حصلت إمتى؟',['دلوقتي','من 5 د','من 10 د','من 15 د','من 30 د'],'دلوقتي')+txt('n','ملاحظة إضافية (اختياري)','',1),()=>{
@@ -833,7 +856,7 @@ function rtModal(kind){const M=RT[kind],ms=Object.keys(M),R=kind==='رول',w=R?
   else if(ef==='طاقة مخفضة')pushEvent({type:'طاقة مخفضة',mach:m,cause:c,note:nt});
   renderOpen()},'تسجيل');
  const fill=()=>{const m=v('#rm')||ms[0],o=M[m]||[],b=$('#rsc');if(!b)return;if(b.dataset.m===m)return;b.dataset.m=m;b.innerHTML=o.map(x=>`<button type="button" class="chipb" data-v="${x}">${x}</button>`).join('');$('#rs').value='';b.querySelectorAll('.chipb').forEach(x=>x.onclick=()=>{b.querySelectorAll('.chipb').forEach(y=>y.classList.remove('on'));x.classList.add('on');$('#rs').value=x.dataset.v})};
- fill();$('#modal').addEventListener('click',()=>setTimeout(fill,0))}
+ fill();applyFx('ref',[v('#rm')||ms[0]]);$('#modal').addEventListener('click',()=>setTimeout(()=>{const m0=v('#rm')||ms[0];fill();if($('#ref')&&$('#ref').dataset.m!==m0){$('#ref').dataset.m=m0;applyFx('ref',[m0])}},0))}
 /* ---------- تسليم واستلام الوردية بين المشغلين ---------- */
 const OPST=['شغال طبيعي','شغال جزئي','شغال بدون إنتاج','واقف','مقفول'];
 function stNow(s){const C=classify(s);return s.line==='ينتج'?(partOpen(s).length?'شغال جزئي':'شغال طبيعي'):s.line==='إقلاع'?'إقلاع':s.line==='بدون إنتاج'?'شغال بدون إنتاج':s.line==='واقف'?'واقف':'مقفول'}
@@ -991,7 +1014,7 @@ const OPA={
   modal('📋 إنتاج آخر الوردية (بالشكاير)',`<p class="note wide">اكتب عدد الشكاير. الحسابات بتطلع لوحدها عند المدير.</p>`+((D.assistants&&D.assistants.length)?chips('as','مشغل 2 / 3',D.assistants,D.assistants[0]):txt('as','مشغل 2 / 3ل','',1))+g('r25','رقيق — شكارة 25')+g('r50','رقيق — شكارة 50')+g('g25','غليظ — شكارة 25')+g('g50','غليظ — شكارة 50')+g('m25','منه مفوضية — 25')+g('m50','منه مفوضية — 50')+chips('msrc','المفوضية اتعبت في',['شكاير الغليظ','شكاير مفوضية خاصة'],'شكاير الغليظ')+g('ret50','ريتور مجنّب — 50')+g('kh50','خولي — 50')+g('nt50','خولي نتوير — 50')+g('rb50','رباص — 50')+g('used50','ريتور اتشغل من المجنّب — 50')+txt('n','ملاحظات','',1),()=>{
    const d={assistant:v('#as'),note:v('#n'),mufSrc:/خاصة/.test(v('#msrc'))?'خاصة':'غليظ'};['r25','r50','g25','g50','m25','m50','ret50','kh50','nt50','rb50','used50'].forEach(k=>d[k]=v('#'+k));
    if(!['r25','r50','g25','g50','rb50'].some(k=>+d[k]>0))return 'اكتب الإنتاج الأول';
-   pushAction('shiftEnd',d,'إنتاج الوردية');
+   pushAction('shiftEnd',d,'إنتاج الوردية');D.lastShiftEnd={at:NOW()};
   },'حفظ')}
 };
 
@@ -1056,32 +1079,67 @@ function elecView(){
 
 /* ---------- رابط مسؤول البادي ---------- */
 function paddyView(){
- const wh=D.warehouses||[];
+ const wh=D.warehouses||[],TN=Math.max(1,D.padTests||4),TMIN=Math.min(TN,Math.max(0,D.padTestsMin??2)),RQ=D.padReq||[],XN=Math.max(0,D.padExt??2),XMIN=Math.min(XN,Math.max(0,D.padExtMin??1)),pq=k=>RQ.includes(k)?' <b style="color:#c62828">*</b>':' <small style="color:var(--mute)">(اختياري)</small>';
  $('#app').innerHTML=`${stepArrive()}<div class="card"><h2>تسجيل حمولة بادي</h2><div class="tabs" id="kt">${['دخول مخزن','خروج للمصنع','مباشر للمصنع'].map((k,i)=>`<button class="${i?'':'on'}" data-k="${k}">${k}</button>`).join('')}</div>
  <form id="pf" class="form">
  <label id="whl">المخزن<select id="wh">${wh.map(w=>`<option>${esc(w.name)}</option>`).join('')}</select></label><label id="wpl">الجزء<select id="wp"></select></label>
- <label class="inonly">المورّد<input id="sup" list="supl"></label><datalist id="supl">${(D.suppliers||[]).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
- <label class="inonly">الصنف<input id="var"></label>
- <label>رقم كارت البسكول<input id="tk"></label><label>رقم العربية<input id="tr"></label>
+ <label class="inonly">المورّد${pq('supplier')}<input id="sup" list="supl"></label><datalist id="supl">${(D.suppliers||[]).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+ <label class="inonly">الصنف${pq('variety')}<input id="var"></label>
+ <label>رقم كارت البسكول${pq('ticket')}<input id="tk"></label><label>رقم العربية${pq('truck')}<input id="tr"></label>
  ${num('gr','الوزن القائم (كجم)')}${num('ta','الوزن الفارغ (كجم)')}${num('ne','الصافي (كجم)')}
- ${num('mo','الرطوبة %')}<label class="inonly">الحبة الصفرا %<input id="ye" type="number" step="any" inputmode="decimal"></label><label class="inonly">الشوائب %<input id="im" type="number" step="any" inputmode="decimal"></label>
+ <div class="wide"><div class="lbl">💧 تستات الرطوبة % <small>(لازم ${TMIN} على الأقل${TN>TMIN?' — والباقي حسب حجم العربية':''})</small></div><div style="display:grid;grid-template-columns:repeat(${Math.min(TN,4)},1fr);gap:6px">${Array.from({length:TN},(_,i)=>`<div><input class="mot" data-i="${i}" type="number" step="any" inputmode="decimal" placeholder="تست ${i+1}"><select class="motp inonly2" data-i="${i}" style="margin-top:4px;font-size:13px;padding:4px"></select></div>`).join('')}</div><p class="note" id="moavg" style="margin:4px 0 0" hidden></p>
+ <div id="spl" hidden style="margin-top:8px;padding:8px;border:2px dashed #b26a00;border-radius:10px"></div></div>
+ ${XN?`<div class="wide"><div class="lbl">🌾 تستات الاستخلاص % <small>(لازم ${XMIN} على الأقل)</small></div><div style="display:grid;grid-template-columns:repeat(${Math.min(XN,4)},1fr);gap:6px">${Array.from({length:XN},(_,i)=>`<input class="ext" type="number" step="any" inputmode="decimal" placeholder="تست ${i+1}">`).join('')}</div><p class="note" id="exavg" style="margin:4px 0 0" hidden></p></div>`:''}
+ <label class="inonly">الحبة الصفرا %${pq('yellow')}<input id="ye" type="number" step="any" inputmode="decimal"></label><label class="inonly">الشوائب %${pq('imp')}<input id="im" type="number" step="any" inputmode="decimal"></label>
  ${txt('no','ملاحظات / نتيجة التيست','',1)}
  <button class="btn wide">حفظ الحمولة</button><p id="pm" class="wide note" hidden></p></form></div>
  <div class="card"><h2>آخر الحمولات</h2><div id="rec" class="scroll"></div></div>${msgBtn()}`;
  let kind='دخول مخزن';wireSteps();
- const vis=()=>{document.querySelectorAll('.inonly').forEach(e=>e.hidden=kind==='خروج للمصنع');$('#whl').hidden=$('#wpl').hidden=kind==='مباشر للمصنع'};
- const parts=()=>{const w=wh.find(x=>x.name===v('#wh'));$('#wp').innerHTML=Array.from({length:w?w.parts:1},(_,i)=>`<option>جزء ${i+1}</option>`).join('')};$('#wh').onchange=parts;parts();
+ const vis=()=>{document.querySelectorAll('.inonly').forEach(e=>e.hidden=kind==='خروج للمصنع');$('#whl').hidden=$('#wpl').hidden=kind==='مباشر للمصنع';document.querySelectorAll('.inonly2').forEach(e=>e.hidden=kind!=='دخول مخزن');spl()};
+ const parts=()=>{const w=wh.find(x=>x.name===v('#wh')),O=Array.from({length:w?w.parts:1},(_,i)=>`<option>جزء ${i+1}</option>`).join('');$('#wp').innerHTML=O;document.querySelectorAll('.motp').forEach(s=>s.innerHTML='<option value="">نفس الجزء</option>'+O);spl()};$('#wh').onchange=parts;
+ /* توزيع العربية على أكتر من جزء: كل تست بيتعلم بالجزء اللي نزل فيه — والوزن بيتقسم بعدد التستات، أو نسبة يدوي، أو عدد اللوادر */
+ let SM='t';const tp=()=>[...document.querySelectorAll('.mot')].map(i=>({v:+i.value,p:(document.querySelector('.motp[data-i="'+i.dataset.i+'"]')||{}).value||v('#wp')})).filter(x=>x.v>0);
+ const splits=()=>{if(kind!=='دخول مخزن')return null;const T=tp(),P=[...new Set(T.map(x=>x.p))];if(P.length<2)return null;
+  const rows=P.map(p=>({p,tests:T.filter(x=>x.p===p).map(x=>x.v),man:+((document.querySelector('[data-sm="'+p+'"]')||{}).value||0),ld:+((document.querySelector('[data-sl="'+p+'"]')||{}).value||0)}));
+  const tot=k=>rows.reduce((a,r)=>a+r[k],0);let err='';
+  rows.forEach(r=>{r.pct=SM==='m'?r.man:SM==='l'?(tot('ld')?r.ld/tot('ld')*100:0):r.tests.length/T.length*100});
+  if(SM==='m'&&Math.abs(tot('man')-100)>0.5)err='مجموع النسب لازم يبقى 100% (دلوقتي '+tot('man')+'%)';if(SM==='l'&&rows.some(r=>!(r.ld>0)))err='اكتب عدد اللوادر لكل جزء';
+  return{rows,err}};
+ function spl(){const b=$('#spl');if(!b)return;const S=splits();if(!S){b.hidden=true;return}b.hidden=false;const net=+v('#ne')||0;
+  b.innerHTML=`<b>🔀 العربية نزلت في ${S.rows.length} أجزاء — الوزن يتقسم إزاي؟</b><div class="chips" style="margin:6px 0">${[['t','بعدد التستات'],['m','نسبة يدوي %']].map(([k,l])=>`<button type="button" class="chipb ${SM===k?'on':''}" data-smk="${k}">${l}</button>`).join('')}</div>`+S.rows.map(r=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><b style="min-width:62px">${esc(r.p)}</b><small style="flex:1">${r.tests.length} تست · رطوبة ${fx(r.tests.reduce((a,x)=>a+x,0)/r.tests.length,2)}%</small>${SM==='m'?`<input data-sm="${esc(r.p)}" type="number" inputmode="decimal" placeholder="%" style="width:70px" value="${r.man||''}">`:SM==='l'?`<input data-sl="${esc(r.p)}" type="number" inputmode="numeric" placeholder="لودر" style="width:70px" value="${r.ld||''}">`:''}<b style="min-width:80px;text-align:left">${fx(r.pct,0)}%${net?' · '+fx(net*r.pct/100/1000,2)+' ط':''}</b></div>`).join('')+(S.err?`<p class="note" style="margin:4px 0 0;color:#c62828">${S.err}</p>`:'');
+  b.querySelectorAll('[data-smk]').forEach(x=>x.onclick=()=>{SM=x.dataset.smk;spl()});b.querySelectorAll('[data-sm],[data-sl]').forEach(i=>i.onchange=spl)}
+ document.querySelectorAll('.motp').forEach(s=>s.onchange=spl);$('#wp').onchange=spl;parts();vis();
  document.querySelectorAll('#kt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#kt button').forEach(x=>x.classList.toggle('on',x===b));kind=b.dataset.k;vis()});
- const calc=()=>{const g=+v('#gr'),t=+v('#ta');if(g&&t&&g>t)$('#ne').value=g-t};$('#gr').oninput=calc;$('#ta').oninput=calc;
+ const calc=()=>{const g=+v('#gr'),t=+v('#ta');if(g&&t&&g>t)$('#ne').value=g-t;spl()};$('#gr').oninput=calc;$('#ta').oninput=calc;
+ const tests=()=>[...document.querySelectorAll('.mot')].map(i=>+i.value).filter(x=>x>0),avg=()=>{const T=tests();return T.length?Math.round(T.reduce((a,b)=>a+b,0)/T.length*100)/100:''};
+ const exts=()=>[...document.querySelectorAll('.ext')].map(i=>+i.value).filter(x=>x>0),exAvg=()=>{const T=exts();return T.length?Math.round(T.reduce((a,b)=>a+b,0)/T.length*100)/100:''};
+ document.querySelectorAll('.ext').forEach(i=>i.oninput=()=>{const a=exAvg();$('#exavg').hidden=a==='';$('#exavg').textContent=a===''?'':'متوسط الاستخلاص: '+a+'% ('+exts().length+' تست)'});
+ document.querySelectorAll('.mot').forEach(i=>i.oninput=()=>{spl();const a=avg();$('#moavg').hidden=a==='';$('#moavg').textContent=a===''?'':'متوسط الرطوبة: '+a+'% ('+tests().length+' تست)'});
  $('#pf').onsubmit=e=>{e.preventDefault();const m=$('#pm');m.hidden=false;
-  const d={kind,wh:kind==='مباشر للمصنع'?'':v('#wh')+' / '+v('#wp'),supplier:v('#sup'),variety:v('#var'),ticket:v('#tk'),truck:v('#tr'),gross:v('#gr'),tare:v('#ta'),net:v('#ne'),moist:v('#mo'),yellow:v('#ye'),imp:v('#im'),note:v('#no')};
-  if(!(+d.net>0))return m.textContent='اكتب الوزن';if(d.moist==='')return m.textContent='اكتب الرطوبة';
-  pushAction('paddy',d,'الحمولة');m.textContent=navigator.onLine?'اتحفظ ✓':'اتحفظ في الموبايل — هيتبعت لما النت يرجع';$('#pf').reset();parts()};
+  const d={kind,wh:kind==='مباشر للمصنع'?'':v('#wh')+' / '+v('#wp'),supplier:v('#sup'),variety:v('#var'),ticket:v('#tk'),truck:v('#tr'),gross:v('#gr'),tare:v('#ta'),net:v('#ne'),moist:avg(),tests:tests(),ext:exts(),yellow:v('#ye'),imp:v('#im'),note:v('#no')};
+  if(!(+d.gross>0)||!(+d.tare>0))return m.textContent='اكتب الوزن القائم والفارغ';if(!(+d.net>0))return m.textContent='الصافي لازم يكون أكبر من صفر';if(d.tests.length<TMIN)return m.textContent='اكتب '+TMIN+' تستات رطوبة على الأقل';if(d.ext.length<XMIN)return m.textContent='اكتب '+XMIN+' تست استخلاص على الأقل';
+  const SP=splits();if(SP){if(SP.err)return m.textContent=SP.err;d.splits=SP.rows.map(r=>({wh:v('#wh')+' / '+r.p,pct:Math.round(r.pct*100)/100,tests:r.tests,ld:r.ld||''}));d.split_m={t:'بعدد التستات',m:'نسبة يدوي'}[SM];d.wh=d.splits[0].wh}
+  const io=kind!=='خروج للمصنع',RN2={supplier:['المورّد',io],variety:['الصنف',io],ticket:['رقم الكارت',1],truck:['رقم العربية',1],yellow:['الحبة الصفرا',io],imp:['الشوائب',io]},miss=RQ.find(k=>RN2[k]&&RN2[k][1]&&String(d[k]||'').trim()==='');if(miss)return m.textContent='اكتب '+RN2[miss][0];
+  pushAction('paddy',d,'الحمولة');m.textContent=navigator.onLine?'اتحفظ ✓':'اتحفظ في الموبايل — هيتبعت لما النت يرجع';$('#pf').reset();$('#moavg').hidden=true;if($('#exavg'))$('#exavg').hidden=true;SM='t';parts()};
  const rec=()=>{$('#rec').innerHTML=D.recent&&D.recent.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المخزن</th><th>المورّد</th><th>طن</th><th>رطوبة</th></tr>${D.recent.map(r=>`<tr><td>${esc(r[1]).slice(0,10)} ${esc(r[2]).slice(-5)}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td><td class="n">${fx(r[11]/1000,2)}</td><td class="n">${esc(r[12])}</td></tr>`).join('')}</table>`:'<p class="note">لسه مفيش حمولات.</p>'};
  window._rec=rec;vis();rec();
  if(bagOwner()){$('#app').insertAdjacentHTML('beforeend',bagsCard());loadBags()}
 }
 
+/* ---------- تقرير البادي: تختار جزء/أجزاء/مخازن/الكل ← الطن والعربيات ومتوسط الرطوبة ---------- */
+let PSEL={parts:[],kind:'دخول مخزن'};
+function padSelHtml(R){const L=(R.loads||[]),K=['دخول مخزن','مباشر للمصنع','خروج للمصنع'],keys=[...new Set((D.warehouses||[]).flatMap(w=>Array.from({length:w.parts},(_,i)=>w.name+' / جزء '+(i+1))).concat(L.map(x=>x.wh).filter(Boolean)))],byW={};keys.forEach(k=>{const w=k.split(' / ')[0];(byW[w]=byW[w]||[]).push(k)});
+ const sel=L.filter(x=>x.kind===PSEL.kind&&(PSEL.kind==='مباشر للمصنع'||!PSEL.parts.length||PSEL.parts.includes(x.wh))),t=sel.reduce((a,x)=>a+x.net,0),mw=sel.filter(x=>x.moist!=null),wavg=mw.reduce((a,x)=>a+x.net,0)?mw.reduce((a,x)=>a+x.moist*x.net,0)/mw.reduce((a,x)=>a+x.net,0):null,savg=mw.length?mw.reduce((a,x)=>a+x.moist,0)/mw.length:null,nt=sel.reduce((a,x)=>a+x.tests.length,0),xw=sel.filter(x=>x.ext!=null),xavg=xw.reduce((a,x)=>a+x.net,0)?xw.reduce((a,x)=>a+x.ext*x.net,0)/xw.reduce((a,x)=>a+x.net,0):null;
+ return `<h2>🔎 بيانات البادي حسب اختيارك <small>(${title()})</small></h2><div class="chips">${K.map(k=>`<button type="button" class="chipb ${PSEL.kind===k?'on':''}" data-pk="${k}">${k}</button>`).join('')}</div>
+  ${PSEL.kind==='مباشر للمصنع'?'':`<div class="lbl" style="margin-top:8px">اختار الأجزاء (من غير اختيار = الكل)</div>${Object.entries(byW).map(([w,ps])=>`<div style="margin:6px 0"><button type="button" class="chipb ${ps.every(p=>PSEL.parts.includes(p))?'on':''}" data-pw="${esc(w)}"><b>${esc(w)}</b> كله</button> ${ps.map(p=>`<button type="button" class="chipb ${PSEL.parts.includes(p)?'on':''}" data-pp="${esc(p)}">${esc(p.split(' / ')[1]||p)}</button>`).join(' ')}</div>`).join('')}<button type="button" class="btn sm ghost" id="pclr">الكل</button>`}
+  <div class="kpis" style="margin-top:10px">${K2(fx(t,1),'طن')}${K2(new Set(sel.map(x=>x.grp||x.id||Math.random())).size,'عربية')}${K2(wavg==null?'—':fx(wavg,2)+'%','متوسط الرطوبة (مرجّح بالوزن)')}${K2(savg==null?'—':fx(savg,2)+'%','متوسط الرطوبة للعربية')}${K2(xavg==null?'—':fx(xavg,2)+'%','متوسط الاستخلاص (مرجّح بالوزن)')}${K2(nt,'تست رطوبة')}</div>
+  ${sel.length?tbl(['اليوم','المخزن','المورّد','العربية','طن','تستات الرطوبة','الرطوبة','الاستخلاص'],sel.slice().reverse().slice(0,300).map(x=>[x.d,{h:esc(x.wh||'—')+(x.spl?'<br><small style="color:#b26a00">🔀 '+esc(x.spl)+'</small>':'')},x.sup||'',x.truck||'',fx(x.net,2),x.tests.length?x.tests.join(' · '):'',x.moist==null?'—':fx(x.moist,2)+'%',{h:x.ext==null?'—':fx(x.ext,2)+'%'+((x.extT||[]).length>1?' <small>('+x.extT.map(n=>fx(n,2)).join(' · ')+')</small>':'')}])):'<p class="note">مفيش حمولات بالاختيار ده في الفترة.</p>'}`}
+const K2=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+function wirePadSel(R){const b=$('#padsel');if(!b)return;const re=()=>{b.innerHTML=padSelHtml(R);wirePadSel(R)};
+ b.querySelectorAll('[data-pk]').forEach(x=>x.onclick=()=>{PSEL.kind=x.dataset.pk;re()});
+ b.querySelectorAll('[data-pp]').forEach(x=>x.onclick=()=>{const p=x.dataset.pp;PSEL.parts=PSEL.parts.includes(p)?PSEL.parts.filter(y=>y!==p):PSEL.parts.concat(p);re()});
+ b.querySelectorAll('[data-pw]').forEach(x=>x.onclick=()=>{const w=x.dataset.pw,ps=[...b.querySelectorAll('[data-pp]')].map(y=>y.dataset.pp).filter(p=>p.split(' / ')[0]===w),all=ps.every(p=>PSEL.parts.includes(p));PSEL.parts=all?PSEL.parts.filter(p=>!ps.includes(p)):[...new Set(PSEL.parts.concat(ps))];re()});
+ if($('#pclr'))$('#pclr').onclick=()=>{PSEL.parts=[];re()}}
 /* ---------- رابط المدير ---------- */
 let P={from:today(),to:today(),shift:'الكل',tab:'dash'};
 function periodOf(d){const y=+d.slice(0,4),m=+d.slice(5,7),day=+d.slice(8,10),ym=d.slice(0,8),last=new Date(Date.UTC(y,m,0)).getUTCDate();return day<=15?[ym+'01',ym+'15']:[ym+'16',ym+String(last).padStart(2,'0')]}
@@ -1138,11 +1196,13 @@ document.addEventListener('visibilitychange',wake);setInterval(wake,30000);
 function todo(){const b=$('#todo');if(!b)return;const it=[];
  document.querySelectorAll('#app .ckt').forEach(t=>{const c=t.querySelector('.ckclock'),n=t.querySelector('.ckh b')||t.querySelector('.ckh');const sec=t.closest('section');if(!c||!/\d/.test(c.textContent)||/مش بينتج/.test((t.querySelector('.cklbl')||{}).textContent||''))return; /* كل حاجة ليها ميعاد — مش بس القريبة */
   const raw=(c&&c.textContent)||'',neg=raw[0]==='+',sec2=pmin(raw)*60;it.push({t,late:/late/.test(t.className),sec:neg?-sec2:sec2,k:(neg?-sec2:sec2)+(t.closest('#r_pm')?1e7:0),name:(n&&n.textContent||'').trim(),tab:sec&&sec.dataset.fs,raw})});
- const H=D.cleanHand||{},cu=D.cur||{},TH=D.toolsHand||{};
- if(ROLE==='asst'){if(!(TH['عدة استلام']&&sameShift(TH['عدة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام عدة المصنع',tab:'',raw:'',tools:1});if(cu.to&&NOW()>cu.to-3600000&&!(TH['عدة تسليم']&&sameShift(TH['عدة تسليم'])))it.push({late:NOW()>cu.to-900000,k:-1e9+1,name:'📤 تسليم عدة المصنع',tab:'',raw:'',tools:1})}
+ const H=D.cleanHand||{},cu=D.cur||{},TH=D.toolsHand||{},HB=Math.max(0,+((D.handBefore||{})[ROLE]??60))*60000,inW=cu.to&&NOW()>cu.to-HB,lateW=cu.to&&NOW()>cu.to-Math.min(HB,900000);
+ if(ROLE==='asst'){if(!(TH['عدة استلام']&&sameShift(TH['عدة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام عدة المصنع',tab:'',raw:'',tools:1});if(inW&&!(TH['عدة تسليم']&&sameShift(TH['عدة تسليم'])))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم عدة المصنع',tab:'',raw:'',tools:1})}
  else if(ROLE==='fore'&&!(H['نظافة استلام']&&sameShift(H['نظافة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام المصنع: نضيف ولا لأ؟',tab:'clean',raw:'',hand:1});
- if(ROLE==='elec'){const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))it.push({late:true,k:-1e9+2,name:'🔢 قراءة عداد الكهرباء — أول الوردية',raw:'',meter:1});else if(cu.to&&NOW()>cu.to-3600000&&!(M&&M.at>=cu.to-3600000))it.push({late:NOW()>cu.to-900000,k:-1e9+3,name:'🔢 قراءة عداد الكهرباء — آخر الوردية',raw:'',meter:1})}
- if(ROLE==='fore'&&cu.to&&NOW()>cu.to-3600000&&!(H['نظافة تسليم']&&sameShift(H['نظافة تسليم'])))it.push({late:NOW()>cu.to-900000,k:-1e9+1,name:'📤 تسليم المصنع: نضيف؟',tab:'clean',raw:'',hand:1});
+ if(ROLE==='elec'){const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))it.push({late:true,k:-1e9+2,name:'🔢 قراءة عداد الكهرباء — أول الوردية',raw:'',meter:1});else if(inW&&!(M&&M.at>=cu.to-HB))it.push({late:lateW,k:-1e9+3,name:'🔢 قراءة عداد الكهرباء — آخر الوردية',raw:'',meter:1})}
+ if(ROLE==='fore'&&inW&&!(H['نظافة تسليم']&&sameShift(H['نظافة تسليم'])))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم المصنع: نضيف؟',tab:'clean',raw:'',hand:1});
+ if(ROLE==='fore'){if(!hasiDone('in'))it.push({late:true,k:-1e9,name:'📥 استلام الحاسي: فاضية ولا مليانة؟',raw:'',hasi:'in'});if(inW&&!hasiDone('out'))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم الحاسي: فاضية ولا مليانة؟',raw:'',hasi:'out'})}
+ if(ROLE==='op'&&inW&&!(D.lastShiftEnd&&D.lastShiftEnd.at>=cu.from))it.push({late:lateW,k:-1e9+1,name:'📋 إنتاج آخر الوردية والتسليم',raw:'',opEnd:1});
  if(['op','asst','elec','fore'].includes(ROLE)&&pwStopInfo(D.state||{}).active){const me=pwSlots(D.state||{}).find(x=>x.k===ROLE);if(me){const ms=me.due-NOW();it.push({late:ms<0,sec:ms<0?-2e6:Math.round(ms/1000),k:Math.round(ms/1000)-1e8,name:'🔌 تابع قياس الكهرباء (كل '+(D.pwRecheck||10)+' د)',raw:(ms<0?'+':'')+mmss(ms),pw:1})}}
  (D.orders||[]).forEach(o=>it.push({late:true,sec:o.urgent?-3e6:-1.5e6,name:'📌 '+(o.urgent?'طلب عاجل':'طلب')+' من المدير: '+o.text,raw:'',order:o}));
  taskItems().forEach(x=>it.push(x));
@@ -1154,7 +1214,7 @@ function todo(){const b=$('#todo');if(!b)return;const it=[];
  b.innerHTML=`<div class="card" style="border:2px solid ${top.length?'#c62828':'#2e7d32'};padding:10px">${top.length?top.map((x,i)=>`<button type="button" class="todo ${x.order&&x.order.urgent||x.late?'late':'soon'}" data-td="${i}"><b>${i+1}. ${esc(x.name)}</b><span>${x.order?(x.order.mine&&x.order.mine.got?'استلمته':'جديد'):x.late?(x.raw?'متأخر '+esc(x.raw.replace('+','')):'دلوقتي'):'دلوقتي'}</span></button>`).join('')+(due.length>8?`<p class="note" style="margin:6px 0 0">و${due.length-8} كمان بعدهم.</p>`:''):'<div style="text-align:center;color:var(--g2);font-weight:700;padding:4px">✅ مفيش حاجة عليك دلوقتي</div>'}${nx?`<div class="todonext">⏭ اللي بعده: <b>${esc(nx.name)}</b> — بعد ${mmss(nx.slot*1000)}</div>`:''}</div>`;
  b.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>todoAct(top[+x.dataset.td]))}
 /* لما يدوس على المهمة: يسجلها من شاشة صغيرة على طول */
-function todoAct(o){if(!o)return;if(o.meter)return OPA.meter();
+function todoAct(o){if(!o)return;if(o.meter)return OPA.meter();if(o.hasi)return hasiAsk(o.hasi);if(o.opEnd)return OPA.end();
  if(o.order){const R=o.order;modal((R.urgent?'📌 طلب عاجل':'📌 طلب')+' من المدير',`<div class="wide" style="font-size:18px;line-height:1.7"><b>${esc(R.text)}</b><p class="note">اتبعت ${hm(R.at)} — من ${ago(R.at)}</p></div>${txt('orn','ملاحظة (اختياري)','',1)}<div class="wide btns"><button type="button" class="btn ghost" id="org" ${R.mine&&R.mine.got?'disabled':''}>👍 استلمت</button><button type="button" class="btn" id="ord">✅ اتنفذ</button></div>`,()=>{},'قفل');
   $('#org').onclick=()=>{pushEvent({type:'استلام أمر',effect:R.id,mach:R.text.slice(0,60),note:v('#orn')});R.mine=Object.assign({},R.mine,{got:NOW()});$('#modal').innerHTML='';todo()};
   $('#ord').onclick=()=>{pushEvent({type:'تنفيذ أمر',effect:R.id,mach:R.text.slice(0,60),note:v('#orn')});D.orders=(D.orders||[]).filter(x=>x.id!==R.id);$('#modal').innerHTML='';todo()};return}
@@ -1233,7 +1293,7 @@ function classify(s){
  const c=s.stopCause||'';
  if((s.line==='متوقف'||s.line==='واقف'||s.line==='بدون إنتاج')&&(PLANC.includes(c)||planActive()))return{k:'توقف مخطط — '+(PLANC.includes(c)?c:planActive().why),sub:'مش وقت ضايع',cls:'plan'};
  if(s.line==='ينتج'){const part=partOpen(s),ms=(s.open||[]).filter(o=>o.type==='وقفة ماكينة'),pw=(s.open||[]).find(o=>o.type==='حدث كهرباء');
-  if(part.length)return{k:'المصنع شغال جزئي',sub:'≈ '+(100-(D.partialPct||50))+'% من الطاقة — '+part.map(o=>o.mach||o.cause||o.type).join('، '),cls:'yel',items:part};
+  if(part.length)return{k:'المصنع شغال جزئي',sub:'≈ '+(100-Math.min(100,part.reduce((a,o)=>{const ms=String(o.mach||'').split(' + ').filter(Boolean);return a+(ms.length?ms.reduce((s2,k)=>s2+mfx(k).pct,0):(D.partialPct||50))},0)))+'% من الطاقة — '+part.map(o=>o.mach||o.cause||o.type).join('، '),cls:'yel',items:part};
   if(pw)return{k:'المصنع شغال — مع تذبذب كهرباء',sub:pw.cause,cls:'yel',items:[pw]};
   return{k:'المصنع شغال طبيعي',sub:ms.length?'ماكينة واقفة من غير تأثير: '+ms.map(o=>o.mach).join('، '):'',cls:'run',items:ms}}
  if(s.line==='إقلاع')return{k:'إقلاع — مستني أول أرز',cls:'start'};
@@ -1516,14 +1576,59 @@ function causeDetail(r){
  <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px"><div><h2>حسب الوردية</h2>${bars(sh,'','m')}</div>${Object.keys(mc).length?`<div><h2>حسب الماكينة</h2>${bars(mc,'','m')}</div>`:''}${Object.keys(op).length?`<div><h2>حسب المشغل</h2>${bars(op,'y','m')}</div>`:''}</div>
  <h2 style="margin-top:12px">كل المرات</h2>${tbl(['اليوم','الوردية','من','المدة','الماكينة','المشغل','تفاصيل'],r.list.sort((a,b)=>a.at-b.at).map(x=>[x.day,x.shift,hm(x.at)+(x.carried?' (مكمّل من الوردية اللي قبلها)':''),fx(x.min,0)+' د',x.mach,x.op,x.note]))}</div>`;
 }
+/* ---------- الإدارة: تأثير كل ماكينة على الإنتاج ---------- */
+function mfxAdmin(b){const F=JSON.parse(JSON.stringify(D.machFx||{})),M=D.mach||[],st=[...new Set(M.map(m=>m.stage))],pp=D.partialPct||50;
+ const g=n=>F[n]||(F[n]={fx:'none',pct:'',opts:['stop','partial','none']});
+ const draw=()=>{b.innerHTML=`<div class="card"><h2>⚙️ تأثير الماكينات على الإنتاج</h2><p class="note">لكل ماكينة: لما يتسجل عليها عطل، البرنامج يختار الأثر ده لوحده للمشغل. ولو «طاقة منخفضة» اكتب كام % من طاقة المصنع بتضيع. وتحت «يظهر للمشغل» تحدد الاختيارات اللي المشغل يقدر يغيّر لها. الماكينة اللي ما اتحددتش = «ما بتأثرش» والنسبة ${pp}% لو اتسجلت طاقة منخفضة. لو أكتر من ماكينة مخفضة مع بعض النسب بتتجمع (لحد 100%).</p></div>
+  ${st.map(s=>`<div class="card"><h2>${esc(s||'بدون مرحلة')}</h2>${M.filter(m=>m.stage===s).map(m=>{const f=g(m.name);return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b>
+   <div class="chips" style="margin-top:6px">${[['stop','🔴 توقف المصنع'],['partial','🟠 طاقة منخفضة'],['none','⚪ ما بتأثرش']].map(([k,l])=>`<button type="button" class="chipb ${f.fx===k?'on':''}" data-fx="${esc(m.name)}|${k}">${l}</button>`).join('')}</div>
+   ${f.fx==='partial'?`<label style="display:block;margin-top:6px">الطاقة الضايعة %<input type="number" inputmode="numeric" min="0" max="100" data-fp="${esc(m.name)}" value="${esc(f.pct===''||f.pct==null?pp:f.pct)}" style="max-width:120px"></label>`:''}
+   <div class="lbl" style="margin-top:6px">يظهر للمشغل:</div><div class="chips">${[['stop','توقف'],['partial','مخفضة'],['none','ما أثرتش']].map(([k,l])=>`<button type="button" class="chipb ${(f.opts||[]).includes(k)?'on':''}" data-fo="${esc(m.name)}|${k}">${l}</button>`).join('')}</div></div>`}).join('')}</div>`).join('')}
+  <button type="button" class="btn" id="mfsv" style="width:100%">💾 حفظ</button>`;
+  const sync=()=>b.querySelectorAll('[data-fp]').forEach(i=>{g(i.dataset.fp).pct=i.value===''?'':Math.max(0,Math.min(100,+i.value||0))});
+  b.querySelectorAll('[data-fx]').forEach(x=>x.onclick=()=>{sync();const[n,k]=x.dataset.fx.split('|');const f=g(n);f.fx=k;if(!(f.opts||[]).includes(k))f.opts=(f.opts||[]).concat(k);draw()});
+  b.querySelectorAll('[data-fo]').forEach(x=>x.onclick=()=>{sync();const[n,k]=x.dataset.fo.split('|');const f=g(n);f.opts=(f.opts||[]).includes(k)?f.opts.filter(y=>y!==k):(f.opts||[]).concat(k);if(!f.opts.length)f.opts=[f.fx];if(!f.opts.includes(f.fx))f.opts.push(f.fx);draw()});
+  $('#mfsv').onclick=()=>{sync();const out={};Object.keys(F).forEach(n=>{const f=F[n];if(!M.some(m=>m.name===n))return;const all3=['stop','partial','none'].every(k=>(f.opts||[]).includes(k));if(f.fx==='none'&&(f.pct===''||f.pct==null)&&all3)return;out[n]={fx:f.fx,pct:f.fx==='partial'?(f.pct===''||f.pct==null?pp:+f.pct):'',opts:f.opts}});
+   call('setSettings',{vals:{mach_fx:JSON.stringify(out)}}).then(()=>{D.machFx=out;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
+ draw()}
+/* ---------- الإدارة: مواعيد التسليم آخر الوردية + صور الحاسي ---------- */
+function handAdmin(b){const HB=Object.assign({op:60,asst:60,elec:60,fore:60},D.handBefore||{}),HP=Object.assign({hasiIn:'opt',hasiOut:'opt'},D.handPhoto||{});
+ const RR=[['op','🔧 المشغل','إنتاج آخر الوردية والتسليم'],['asst','🧑‍🔧 مشغل 2/3','تسليم عدة المصنع'],['elec','⚡ الكهربائي','قراءة العداد آخر الوردية'],['fore','👷 رئيس العمال','تسليم المصنع نضيف + تسليم الحاسي']],PM=[['req','📷 إجباري'],['opt','اختياري'],['off','🚫 من غير صورة']];
+ const draw=()=>{b.innerHTML=`<div class="card"><h2>🔁 التسليم آخر الوردية</h2><p class="note">التسليم بيظهر في «عليك دلوقتي» قبل نهاية الوردية بالدقايق دي، وبيبقى أحمر في آخر 15 دقيقة.</p><div class="form">${RR.map(([k,l,d])=>`<label>${l}<small style="display:block;color:var(--mute)">${d}</small><input type="number" inputmode="numeric" min="0" data-hb="${k}" value="${HB[k]}"></label>`).join('')}</div></div>
+  <div class="card"><h2>🌾 صورة الحاسي</h2>${[['hasiIn','📥 استلام الحاسي'],['hasiOut','📤 تسليم الحاسي']].map(([k,l])=>`<div class="lbl" style="margin-top:8px">${l}</div><div class="chips">${PM.map(([m,t])=>`<button type="button" class="chipb ${HP[k]===m?'on':''}" data-hp="${k}|${m}">${t}</button>`).join('')}</div>`).join('')}</div>
+  <button type="button" class="btn" id="hbsv" style="width:100%">💾 حفظ</button>`;
+  b.querySelectorAll('[data-hp]').forEach(x=>x.onclick=()=>{b.querySelectorAll('[data-hb]').forEach(i=>HB[i.dataset.hb]=Math.max(0,+i.value||0));const[k,m]=x.dataset.hp.split('|');HP[k]=m;draw()});
+  $('#hbsv').onclick=()=>{b.querySelectorAll('[data-hb]').forEach(i=>HB[i.dataset.hb]=Math.max(0,+i.value||0));
+   call('setSettings',{vals:{hand_before:Object.keys(HB).map(k=>k+':'+HB[k]).join(','),hand_photo:JSON.stringify(HP)}}).then(()=>{D.handBefore=HB;D.handPhoto=HP;toast('اتحفظ ✓ — هيوصل لكل الشاشات خلال ثواني')}).catch(e=>toast(e.message))}};
+ draw()}
+/* ---------- الإدارة: مخازن البادي وأجزائها + التستات + الخانات الإجبارية ---------- */
+function padAdmin(b){const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.parts}));let TN=D.padTests||4,TM=D.padTestsMin??2,XN=D.padExt??2,XM=D.padExtMin??1,RQ=(D.padReq||[]).slice();
+ const OPT=[['supplier','المورّد'],['variety','الصنف'],['ticket','رقم كارت البسكول'],['truck','رقم العربية'],['yellow','الحبة الصفرا'],['imp','الشوائب']];
+ const sync=()=>{b.querySelectorAll('[data-wn]').forEach(i=>W[+i.dataset.wn].name=i.value.trim());b.querySelectorAll('[data-wp]').forEach(i=>W[+i.dataset.wp].parts=Math.max(1,Math.round(+i.value||1)));if($('#pt_n')){TN=Math.max(1,Math.round(+v('#pt_n')||4));TM=Math.max(0,Math.min(TN,Math.round(+v('#pt_m')||0)));XN=Math.max(0,Math.round(+v('#px_n')||0));XM=Math.max(0,Math.min(XN,Math.round(+v('#px_m')||0)))}};
+ const draw=()=>{b.innerHTML=`<div class="card"><h2>🏚 مخازن البادي وأجزاؤها</h2><p class="note">زوّد أو قلّل المخازن وعدد أجزاء كل مخزن. لو غيّرت اسم مخزن، الحمولات القديمة بتفضل باسمه القديم.</p>
+  ${W.map((w,i)=>`<div class="form" style="align-items:end;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px"><label>اسم المخزن<input data-wn="${i}" value="${esc(w.name)}"></label><label>عدد الأجزاء<input data-wp="${i}" type="number" inputmode="numeric" min="1" value="${w.parts}"></label><button type="button" class="btn sm ghost" data-wd="${i}">🗑 شيله</button></div>`).join('')}
+  <button type="button" class="btn sm ghost" id="wadd">+ مخزن جديد</button></div>
+  <div class="card"><h2>💧 تستات الرطوبة</h2><div class="form"><label>عدد خانات التستات لكل عربية<input id="pt_n" type="number" inputmode="numeric" min="1" value="${TN}"></label><label>أقل عدد إجباري<input id="pt_m" type="number" inputmode="numeric" min="0" value="${TM}"></label></div><p class="note">المسؤول بيملا اللي على قد العربية (مثلًا 2 للصغيرة و4 للكبيرة)، والبرنامج بيحسب المتوسط لوحده.</p></div>
+  <div class="card"><h2>🌾 تستات الاستخلاص</h2><div class="form"><label>عدد خانات الاستخلاص لكل عربية<input id="px_n" type="number" inputmode="numeric" min="0" value="${XN}"></label><label>أقل عدد إجباري<input id="px_m" type="number" inputmode="numeric" min="0" value="${XM}"></label></div><p class="note">0 خانات = الاستخلاص مش بيظهر خالص.</p></div>
+  <div class="card"><h2>✅ الخانات الإجبارية</h2><p class="note">القائم والفارغ والصافي والتستات إجباري دايمًا. علّم على أي خانة تانية عاوزها إجبارية:</p><div class="chips">${OPT.map(([k,l])=>`<button type="button" class="chipb ${RQ.includes(k)?'on':''}" data-rq="${k}">${l}</button>`).join('')}</div></div>
+  <button type="button" class="btn" id="padsv" style="width:100%">💾 حفظ</button>`;
+  b.querySelectorAll('[data-wd]').forEach(x=>x.onclick=()=>{sync();W.splice(+x.dataset.wd,1);draw()});
+  $('#wadd').onclick=()=>{sync();W.push({name:'مخزن جديد',parts:4});draw()};
+  b.querySelectorAll('[data-rq]').forEach(x=>x.onclick=()=>{sync();const k=x.dataset.rq;RQ=RQ.includes(k)?RQ.filter(y=>y!==k):RQ.concat(k);draw()});
+  $('#padsv').onclick=()=>{sync();const ok=W.filter(w=>w.name);if(!ok.length)return toast('لازم مخزن واحد على الأقل');if(ok.some(w=>/[:,]/.test(w.name)))return toast('اسم المخزن مايكونش فيه : أو ,');
+   call('setSettings',{vals:{warehouses:ok.map(w=>w.name+':'+w.parts).join(','),pad_tests:TN,pad_tests_min:TM,pad_ext:XN,pad_ext_min:XM,pad_req:RQ.join(',')}}).then(()=>{D.warehouses=ok;D.padTests=TN;D.padTestsMin=TM;D.padExt=XN;D.padExtMin=XM;D.padReq=RQ;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
+ draw()}
 /* ---------- الإدارة الكاملة ---------- */
-const AS=[['work','🧭 الشغل والتنسيق',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
+const AS=[['work','🧭 الشغل والتنسيق',0],['mfx','⚙️ تأثير الماكينات',0],['hand','🔁 الاستلام والتسليم',0],['pad','🌾 البادي والمخازن',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
 let AD={sheet:'links',data:null,q:''};
 function adminTab(){
  return `<div class="card"><h2>⚙️ الإدارة الكاملة</h2><p class="note">من هنا تعدّل أو تحذف أي حاجة من غير ما تفتح الشيت. كل تعديل بيتسجل في «سجل التعديلات». السجلات بتتعرض للفترة اللي فوق.</p>
  <div class="chips" id="ash">${AS.map(([k,l])=>`<button type="button" class="chipb ${AD.sheet===k?'on':''}" data-s="${k}">${l}</button>`).join('')}</div></div><div id="abody"><div class="card">جاري التحميل…</div></div>`}
 async function adminLoad(){
  const b=$('#abody');if(!b)return;
+ if(AD.sheet==='mfx'){mfxAdmin(b);return}
+ if(AD.sheet==='hand'){handAdmin(b);return}
+ if(AD.sheet==='pad'){padAdmin(b);return}
  if(AD.sheet==='work'){b.innerHTML='<div class="card">جاري التحميل…</div>';let S0;try{S0=(await call('adminGet',{sheet:'الإعدادات'})).rows.reduce((o,r)=>(o[r.v[0]]=r.v[1],o),{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
   const RR=[['op','🔧 المشغل'],['asst','🧑‍🔧 مشغل 2/3'],['elec','⚡ الكهربائي'],['fore','👷 رئيس العمال'],['prod','📦 الإنتاج'],['paddy','🌾 البادي']];
   let AR=String(S0.arrive_roles||'op,asst,elec,fore,prod,paddy').split(',').map(x=>x.trim()).filter(Boolean);const TG={};String(S0.task_gap||'op:5,asst:5,elec:5,fore:5').split(',').forEach(p=>{const[a,b2]=p.split(':');if(a)TG[a.trim()]=+b2||0});
@@ -1971,10 +2076,11 @@ function render(){
    {const HR2=[...Array(24)].map(()=>({n:0,m:0})),DW2=[...Array(7)].map(()=>({n:0,m:0}));pe2.forEach(x=>{const d=new Date(x.at);HR2[d.getUTCHours()].n++;HR2[d.getUTCHours()].m+=x.min;DW2[d.getUTCDay()].n++;DW2[d.getUTCDay()].m+=x.min});
     if(pe2.length)h+=`<div class="card"><h2>⚡ أحداث الكهرباء (انقطاع وتذبذب) حسب الوقت</h2>${tbl(['الساعة','أحداث','مدتها'],HR2.map((x,i)=>[String(i).padStart(2,'0')+':00',x.n,hrs(x.m)]).filter(r=>r[1]))}<h2 style="margin-top:12px">حسب يوم الأسبوع</h2>${bars(Object.fromEntries(DW2.map((x,i)=>[WD[i]+' ('+x.n+' مرة)',x.m]).filter(e=>e[1]>0)),'','m')}</div>`}}
  }
- if(P.tab==='paddy'){
+ if(P.tab==='paddy'){setTimeout(()=>wirePadSel(R),0);
   const W=Object.entries(R.wh),weighed=R.padOut+R.padDirect,diff=A.paddy-weighed;
   h+=`<div class="card"><h2>البادي في الفترة</h2><div class="kpis">${K(fx(R.padIn,1),'دخل المخازن (طن)')}${K(fx(R.padOut,1),'خرج للمصنع (طن)')}${K(fx(R.padDirect,1),'مباشر للمصنع (طن)')}${K(fx(A.paddy,1),'البادي المحسوب من الإنتاج')}${K(weighed?pc(diff,weighed):'—','الفرق بين المحسوب والموزون','المقارنة أدق على أسبوع أو شهر',Math.abs(diff)>weighed*.05&&weighed?'bad':'')}${K(fx(R.hand.pay),'مستحق المناولة (أوقية)',`دخول ${fx(R.hand.inT,1)}ط × ${fx(R.hand.rin)} · خروج ${fx(R.hand.outT,1)}ط × ${fx(R.hand.rout)} · مباشر ${fx(R.hand.dirT,1)}ط × ${fx(R.hand.rdir)}`)}</div></div>
   <div class="card"><h2>رصيد المخازن (من أول التسجيل)</h2>${whTable(W)}</div>
+  <div class="card" id="padsel">${padSelHtml(R)}</div>
   <div class="card"><h2>الموردين في الفترة</h2>${tbl(['المورّد','طن','رطوبة','حبة صفرا','شوائب'],Object.entries(R.sup).sort((a,b)=>b[1].t-a[1].t).map(([k,s])=>[k,fx(s.t,1),s.mw?fx(s.m/s.mw,1)+'%':'—',s.yw?fx(s.y/s.yw,1)+'%':'—',s.iw?fx(s.i/s.iw,1)+'%':'—']))}</div>`;
  }
  if(P.tab==='bags'){
