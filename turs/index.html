@@ -296,7 +296,9 @@ const OPR=ROLE==='op'||ROLE==='prod';
 const opr=()=>OPR||(ROLE==='asst'&&!!(typeof D!=='undefined'&&D&&D.asstState));
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS={get(k,d){try{const v=localStorage.getItem('mill_'+ROLE+'_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){const K='mill_'+ROLE+'_'+k;try{localStorage.setItem(K,JSON.stringify(v))}catch(e){if(/^queue/.test(k)&&Array.isArray(v)){try{localStorage.removeItem('mill_'+ROLE+'_init')}catch(e2){}try{localStorage.setItem(K,JSON.stringify(v));return}catch(e3){}try{localStorage.setItem(K,JSON.stringify(v.map(x=>{const y=JSON.parse(JSON.stringify(x));delete y.photo;if(y.data)delete y.data.photo;return y})));toast('⚠ مساحة الموبايل مليانة — التسجيل اتحفظ من غير الصورة')}catch(e4){toast('⚠ مساحة الموبايل مليانة — التسجيل ممكن يضيع لو قفلت الصفحة. افتح النت.')}}}}};
+/* مفتاح التخزين على الجهاز — في الموقع الموحّد بيتفصل لكل مصنع (TURS_CK) */
+const LSK_=()=>'mill_'+(window.TURS_CK||'')+ROLE+'_';
+const LS={get(k,d){try{const v=localStorage.getItem(LSK_()+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){const K=LSK_()+k;try{localStorage.setItem(K,JSON.stringify(v))}catch(e){if(/^queue/.test(k)&&Array.isArray(v)){try{localStorage.removeItem(LSK_()+'init')}catch(e2){}try{localStorage.setItem(K,JSON.stringify(v));return}catch(e3){}try{localStorage.setItem(K,JSON.stringify(v.map(x=>{const y=JSON.parse(JSON.stringify(x));delete y.photo;if(y.data)delete y.data.photo;return y})));toast('⚠ مساحة الموبايل مليانة — التسجيل اتحفظ من غير الصورة')}catch(e4){toast('⚠ مساحة الموبايل مليانة — التسجيل ممكن يضيع لو قفلت الصفحة. افتح النت.')}}}}};
 const fx=(n,d=1)=>isFinite(n)?(+n).toLocaleString('en-US',{maximumFractionDigits:d}):'—';
 const pc=(a,b)=>b?fx(a/b*100,1)+'%':'—';
 const hm=ms=>ms?new Date(ms).toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -314,7 +316,7 @@ function call(action,data){const w=!RD.includes(action);if(w){PENDING++;netChang
 let NETFAIL=0;
 const API_URL='https://script.google.com/macros/s/AKfycbzZdFvldNr7G4wyMkMgBH8qS44XTx0QpUUA4JNDGIBhgH47fOxAdrvm9oFS0J1tNSqDlQ/exec';
 function call0(action,data){return new Promise((ok,no)=>{const req={role:ROLE,pin:PIN,name:NAME,tok:TOK,action,data},NE=()=>no(Object.assign(new Error('net'),{net:1}));
- const H=r=>{if(r&&r.expired){showExpired(r);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.auth===false){if(r.locked&&!$('#lf')){toast(r.msg);no(Object.assign(new Error(r.msg),{auth:1,locked:1}));return}PIN='';TOK='';LS.set('pin','');LS.set('tok','');if(!$('#lf'))login(r.msg);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.tok){TOK=r.tok;LS.set('tok',TOK)}if(r&&r.ok&&action==='init'&&r.data&&r.data.now){SKEW=r.data.now-Date.now();LS.set('skew',SKEW)}r&&r.ok?ok(r.data):no(new Error(r?r.msg:'خطأ'))};
+ const H=r=>{if(r&&r.expired){showExpired(r);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.setup){if(!$('#fpf'))firstPin();no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.auth===false){if(r.locked&&!$('#lf')){toast(r.msg);no(Object.assign(new Error(r.msg),{auth:1,locked:1}));return}PIN='';TOK='';LS.set('pin','');LS.set('tok','');if(!$('#lf'))login(r.msg);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.tok){TOK=r.tok;LS.set('tok',TOK)}if(r&&r.ok&&action==='init'&&r.data&&r.data.now){SKEW=r.data.now-Date.now();LS.set('skew',SKEW)}r&&r.ok?ok(r.data):no(new Error(r?r.msg:'خطأ'))};
  if(typeof google!=='undefined'&&google.script&&google.script.run){google.script.run.withSuccessHandler(H).withFailureHandler(NE).api(req);return}
  if(!navigator.onLine){NE();return}
  const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=setTimeout(()=>{if(ac)ac.abort()},action==='init'||action==='ver'?20000:40000);
@@ -369,9 +371,13 @@ function login(msg){BGINIT=null;{const dk=$('#dock');if(dk)dk.remove();if($('#hd
  document.querySelectorAll('[data-ln]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.lnb').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#lnm').value=b.dataset.ln;$('#pin').focus({preventScroll:true})});
  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const p=$('#pin'),k=b.dataset.k;if(k==='⌫')p.value=p.value.slice(0,-1);else if(k==='✓')$('#lf').requestSubmit?$('#lf').requestSubmit():$('#lgo').click();else p.value+=k});
  $('#lf').onsubmit=e=>{e.preventDefault();if($('#lnm')){if(!v('#lnm'))return toast('دوس على اسمك الأول');NAME=v('#lnm');LS.set('name',NAME);LS.set('lname',NAME)}if(!$('#pin').value.trim())return toast('اكتب الرقم السري');PIN=$('#pin').value.trim();TOK='';LS.set('pin',PIN);LS.set('tok','');LS.set('lshift','');LS.set('lsat',0);start()}};
- if(ROLE==='master'||VIEW){fill([],false);return}
+ if(ROLE==='master'||VIEW){fill([],false);if(ROLE==='master')call('loginNames',{}).catch(()=>{});return}
  const c=LS.get('lnames',null);fill(c&&c.names?c.names:[],!!(c&&c.personal));
  call('loginNames',{}).then(r=>{if(r&&r.names){LS.set('lnames',r);if($('#lf')&&!(($('#pin')||{}).value))fill(r.names,r.personal)}}).catch(()=>{})}
+/* نسخة جديدة: المدير بيختار كلمة السر أول مرة */
+function firstPin(){BGINIT=null;$('#app').innerHTML=`<div class="card" style="max-width:440px;margin:16px auto"><h2>🔐 أول مرة — اختار كلمة سر المدير</h2><p class="note">النسخة دي جديدة ومفيهاش كلمة سر. اختار كلمة سر من 4 لـ 8 أرقام — هي اللي هتدخل بيها بعد كده، ومحدش يدخل رابط المدير من غيرها.</p><form id="fpf" class="form"><label class="wide">كلمة السر<input id="fp1" type="password" inputmode="numeric" autocomplete="new-password" style="font-size:24px;text-align:center;letter-spacing:6px"></label><label class="wide">اكتبها تاني للتأكيد<input id="fp2" type="password" inputmode="numeric" autocomplete="new-password" style="font-size:24px;text-align:center;letter-spacing:6px"></label><button class="btn wide" style="min-height:54px;font-size:18px">💾 احفظ وادخل</button></form></div>`;
+ $('#fpf').onsubmit=e=>{e.preventDefault();const a=v('#fp1').trim(),b=v('#fp2').trim();if(!/^\d{4,8}$/.test(a))return toast('كلمة السر أرقام من 4 لـ 8');if(a!==b)return toast('الكلمتين مش زي بعض');if(a==='0000')return toast('اختار كلمة سر غير 0000');
+  call('setFirstPin',{pin:a}).then(()=>{PIN=a;LS.set('pin',PIN);toast('اتحفظت ✓ — افتكرها كويس');start()}).catch(e=>toast(e.message))}}
 let BGINIT=null;
 async function start(){
  if(!PIN)return login();
