@@ -1,5 +1,5 @@
 // عامل الخدمة: بيحفظ الصفحة على الموبايل علشان تفتح من غير إنترنت
-var CACHE = 'hader-hr-v56';
+var CACHE = 'hader-hr-v58';
 var SCOPE_ = new URL('./', self.location.href).pathname;   // /hr/ — مانلمسش أي حاجة برّه الفولدر ده (موقع المصنع جنبنا)
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {

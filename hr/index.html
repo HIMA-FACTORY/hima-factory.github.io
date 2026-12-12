@@ -6261,6 +6261,16 @@ function renderLeaderPanel_(box) {
   s += '<div style="font-size:12px;color:#64748b;margin-top:6px">التسجيل بيتحسب بس لما يظهر في «✅ وصلت». ' + (bd && bd.at ? 'آخر تحديث للكشف ' + new Date(bd.at).toTimeString().slice(0, 5) + '.' : '') + '</div></div>';
   box.innerHTML = s; box.style.display = 'block';
 }
+function histClearMine_() {   // 🧹 تصفير «آخر محاولاتي» من نفس المكان: بيشيل اللي ✅ وصل السيرفر بس — من الشاشة بس (المرفوض واللي لسه ماوصلش بيفضلوا)
+  var h = lsGet_(ATT_HIST_KEY, []);
+  var keep = h.filter(function (x) { return x.st !== 'ok'; }), n = h.length - keep.length;
+  var m = document.getElementById('mainMsg');
+  if (!n) { if (m) { m.textContent = 'مفيش محاولات ✅ واصلة تتمسح.'; m.className = 'msg'; } return; }
+  if (!confirm('تشيل ' + n + ' محاولة ✅ وصلت السيرفر من الشاشة؟\n(من الشاشة بس — التسجيلات في الشيت والكشف زي ما هي)' + (keep.length ? '\nاللي عليهم مشكلة أو لسه ماوصلوش (' + keep.length + ') هيفضلوا.' : ''))) return;
+  lsSet_(ATT_HIST_KEY, keep); histAll_ = false;
+  renderAttHist_();
+  if (m) { m.textContent = '🧹 اتشال ' + n + ' من الشاشة' + (keep.length ? ' — فضل ' + keep.length + ' محتاجين متابعة' : ''); m.className = 'msg ok'; }
+}
 function histDay_(d) {   // 📅 اليوم بالاسم + التاريخ (النهارده / امبارح)
   if (!d) return '';
   var p = String(d).split('-'); if (p.length < 3) return esc_(d);
@@ -6288,12 +6298,15 @@ function renderAttHist_() {
   if (!h.length) { box.innerHTML = hidN ? '<a href="#" style="font-size:12px" onclick="histAll_=true;renderAttHist_();return false;">📜 اللي فات (' + hidN + ')</a>' : ''; box.style.display = hidN ? 'block' : 'none'; return; }
   var ic = { ok: '✅ وصل السيرفر', queued: '📴 محفوظ على الجهاز — <b>لسه ماوصلش</b>', rej: '❌ مرفوض', err: '⚠️ مش مؤكد', blk: '⛔ محتاج الإدارة' }, pend = h.filter(function (x) { return x.st === 'queued' || x.st === 'err'; }).length;
   var fixN = h.filter(function (x) { return x.st === 'rej' || x.st === 'err'; }).length;
+  var allN = h.length, HIST_SHOW = 40;
+  if (h.length > HIST_SHOW) h = h.slice(0, HIST_SHOW);   // 📜 آخر 40 محاولة بس على الشاشة
   var ttl = phase === 'in' ? '✅ الحضور دلوقتي' : (phase === 'out' ? '🚪 الانصراف دلوقتي' : '🧾 آخر محاولاتي');
-  var html = '<details' + (pend || fixN || phase ? ' open' : '') + '><summary>' + ttl + ' (' + h.length + ')' + (pend ? ' — <b style="color:#b91c1c">' + pend + ' لسه ماوصلتش</b>' : '') + '</summary>';
+  var html = '<details' + (pend || fixN || phase ? ' open' : '') + '><summary>' + ttl + ' (' + (allN > h.length ? 'آخر ' + h.length + ' من ' + allN : h.length) + ')' + (pend ? ' — <b style="color:#b91c1c">' + pend + ' لسه ماوصلتش</b>' : '') + '</summary>';
   h.forEach(function (x) {
     html += '<div style="padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:13px">' + (x.type === 'in' ? '<span style="display:inline-block;background:#16a34a;color:#fff;border-radius:6px;padding:1px 7px;font-weight:700">✅ حضور</span>' : '<span style="display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 7px;font-weight:700">🚪 انصراف</span>') + ' <b>' + esc_(x.name || '') + '</b> <span style="display:inline-block;background:#f1f5f9;border-radius:6px;padding:0 6px;color:#334155">📅 ' + histDay_(x.d) + ' · ' + x.t + '</span><div style="font-size:12px">' + (ic[x.st] || x.st) + ' <span style="color:#64748b">#' + esc_(x.code) + '</span></div>' +
       (x.txt && x.st !== 'ok' ? '<div style="color:#64748b">' + esc_(x.txt) + '</div>' : '') + attFixBtn_(x) + '</div>';
   });
+  html += '<div style="margin-top:8px"><button type="button" onclick="histClearMine_()" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;font-size:14px;width:auto">🧹 امسح اللي وصل (✅) من الشاشة</button></div>';
   box.innerHTML = html + '<div style="font-size:12px;color:#64748b;margin-top:6px">التسجيل ماينفعش يتحسب إلا لو ظهر عليه ✅ وصل السيرفر ورقم إيصال.' +
     (hidN ? ' · <a href="#" onclick="histAll_=true;renderAttHist_();return false;">📜 اللي فات (' + hidN + ')</a>' : (histAll_ && !isMasterPage_() ? ' · <a href="#" onclick="histAll_=false;renderAttHist_();return false;">اللي شغال عليه بس</a>' : '')) + '</div></details>';
   box.style.display = 'block';
