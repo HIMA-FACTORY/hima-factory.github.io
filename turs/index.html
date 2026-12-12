@@ -873,7 +873,7 @@ function opHandDo(k,prev){const s=D.state||{},st=stNow(s),save=(type,lv,what,not
 const PRK=[['r25','رقيق 25'],['r50','رقيق 50'],['g25','غليظ 25'],['g50','غليظ 50'],['m25','منه مفوضية 25'],['m50','منه مفوضية 50'],['ret50','ريتور مجنب 50'],['used50','ريتور اتشغل 50']],WSK=[['rb50','رباص 50'],['kh50','خولي الليزر 50'],['nt50','خولي نتوير 50']];
 const RETT=['رقيق 25','رقيق 50','غليظ 25','غليظ 50','مفوضية 25','مفوضية 50','رباص 50','خولي الليزر 50','خولي نتوير 50','نخالة 50'];
 function prodView(){
- $('#app').innerHTML=`<div id="qn" style="text-align:center;margin-bottom:6px"></div>${stepArrive()}
+ $('#app').innerHTML=`${viewTabs('📦 الشغل','🍚 مخزون الأبيض')}<div id="qn" style="text-align:center;margin-bottom:6px"></div>${stepArrive()}
  ${stepH(2,'استلام إنتاج الوردية من المشغل')}<div id="prcv"></div>${stepH(3,'الرصيد واللي داخل وطالع')}
  <div class="card" style="border:2px solid #2e7d32"><h2>📦 رصيد المصنع</h2><p class="note">الإنتاج اللي دخل + المرتجع − اللي طلع. لو الرصيد مش مظبوط اعمل جرد.</p><div id="stk"></div><button class="btn ghost" id="stkc" style="width:100%;margin-top:8px">📝 جرد (ظبط الرصيد بالعدد الفعلي)</button></div>
  <div class="card"><h2>↩ أرز مرتجع</h2><p class="note">أي أرز رجع للمصنع — بنوعه وعدد الشكاير.</p><button class="btn" id="retadd" style="width:100%">↩ إضافة أرز مرتجع</button><div id="retl"></div></div>
@@ -881,6 +881,7 @@ function prodView(){
  ${bagsCard()}${msgBtn()}
  <p class="note">إنت مسؤول الإنتاج: بتستلم إنتاج الوردية من المشغل وتطابقه، وبتسجل المخلفات (رباص، خولي الليزر، خولي نتوير، نخالة)، والأرز المرتجع، واللي طالع من المصنع، والشكاير الفاضية.</p>`;
  wireSteps();$('#retadd').onclick=retAdd;$('#outadd').onclick=outAdd;$('#stkc').onclick=stockCount;renderProdRecv();renderReturns();renderOuts();renderStock();loadBags();
+ wireViewTabs('white');
 }
 function renderProdRecv(){const b=$('#prcv');if(!b)return;const L=D.prodPending||[];
  b.innerHTML=L.length?L.map(x=>`<div class="card" style="border:3px solid #b26a00"><h2>📥 إنتاج مستني استلامك</h2><p style="margin:0 0 6px"><b>وردية ${esc(x.shift)} — ${esc(x.day)}</b> · سجّله ${esc(x.by||'')}</p>
@@ -1080,7 +1081,7 @@ function elecView(){
 /* ---------- رابط مسؤول البادي ---------- */
 function paddyView(){
  const wh=D.warehouses||[],TN=Math.max(1,D.padTests||4),TMIN=Math.min(TN,Math.max(0,D.padTestsMin??2)),RQ=D.padReq||[],XN=Math.max(0,D.padExt??2),XMIN=Math.min(XN,Math.max(0,D.padExtMin??1)),pq=k=>RQ.includes(k)?' <b style="color:#c62828">*</b>':' <small style="color:var(--mute)">(اختياري)</small>';
- $('#app').innerHTML=`${stepArrive()}<div class="card"><h2>تسجيل حمولة بادي</h2><div class="tabs" id="kt">${['دخول مخزن','خروج للمصنع','مباشر للمصنع'].map((k,i)=>`<button class="${i?'':'on'}" data-k="${k}">${k}</button>`).join('')}</div>
+ $('#app').innerHTML=`${viewTabs('📝 تسجيل حمولة','🌾 مخزون البادي')}${stepArrive()}<div class="card"><h2>تسجيل حمولة بادي</h2><div class="tabs" id="kt">${['دخول مخزن','خروج للمصنع','مباشر للمصنع'].map((k,i)=>`<button class="${i?'':'on'}" data-k="${k}">${k}</button>`).join('')}</div>
  <form id="pf" class="form">
  <label id="whl">المخزن<select id="wh">${wh.map(w=>`<option>${esc(w.name)}</option>`).join('')}</select></label><label id="wpl">الجزء<select id="wp"></select></label>
  <label class="inonly">المورّد${pq('supplier')}<input id="sup" list="supl"></label><datalist id="supl">${(D.suppliers||[]).map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
@@ -1126,7 +1127,37 @@ function paddyView(){
  const rec=()=>{$('#rec').innerHTML=D.recent&&D.recent.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المخزن</th><th>المورّد</th><th>طن</th><th>رطوبة</th></tr>${D.recent.map(r=>`<tr><td>${esc(r[1]).slice(0,10)} ${esc(r[2]).slice(-5)}</td><td>${esc(r[3])}</td><td>${esc(whLbl(r[4]))}</td><td>${esc(r[5])}</td><td class="n">${fx(r[11]/1000,2)}</td><td class="n">${esc(r[12])}</td></tr>`).join('')}</table>`:'<p class="note">لسه مفيش حمولات.</p>'};
  window._rec=rec;vis();rec();
  if(bagOwner()){$('#app').insertAdjacentHTML('beforeend',bagsCard());loadBags()}
+ wireViewTabs('pad');
 }
+
+/* ---------- تبويبات المخزون: البادي (المدير + مسؤول البادي) والأبيض (المدير + مسؤول الإنتاج) ---------- */
+const VTAB={};
+function viewTabs(l1,l2){return `<div class="tabs" id="vtb" style="margin-bottom:8px"><button type="button" data-vt="main">${l1}</button><button type="button" data-vt="stk">${l2}</button></div><div id="vstk"></div>`}
+function wireViewTabs(kind){const ap=$('#app'),f=()=>{const on=VTAB[ROLE]==='stk',bx=$('#vstk');if(!bx)return;[...ap.children].forEach(c=>{if(c.id!=='vtb'&&c.id!=='vstk')c.style.display=on?'none':''});bx.style.display=on?'':'none';document.querySelectorAll('[data-vt]').forEach(b=>b.classList.toggle('on',(b.dataset.vt==='stk')===on));if(on)stockTab(kind,bx)};
+ document.querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{VTAB[ROLE]=b.dataset.vt;f();window.scrollTo({top:0})});f()}
+const STK={pad:{k:'today'},white:{k:'today'}};
+function stockTab(kind,box){if(!box)return;const S=STK[kind],t0=today(),[f,t]=S.k==='today'?[t0,t0]:S.k==='week'?[addD(t0,-6),t0]:S.k==='month'?[t0.slice(0,8)+'01',t0]:S.k==='all'?['','']:[S.f||t0,S.t||t0];
+ box.innerHTML=`<div class="card"><h2>${kind==='pad'?'🌾 مخزون البادي':'🍚 مخزون الأبيض'}</h2><div class="chips">${[['today','النهارده'],['week','آخر 7 أيام'],['month','الشهر ده'],['all','من الأول'],['custom','من / إلى']].map(([k,l])=>`<button type="button" class="chipb ${S.k===k?'on':''}" data-sk="${k}">${l}</button>`).join('')}</div>
+  ${S.k==='custom'?`<div class="form" style="margin-top:6px"><label>من<input type="date" id="skf_${kind}" value="${f}"></label><label>إلى<input type="date" id="skt_${kind}" value="${t}"></label><button type="button" class="btn wide" id="skgo_${kind}">اعرض</button></div>`:''}
+  <p class="note" style="margin:6px 0 0">الرصيد دايمًا لحد دلوقتي · الداخل والمسحوب: <b>${f?(f===t?'يوم '+f:'من '+f+' لـ '+t):'من أول التسجيل'}</b></p></div><div class="skb"><div class="card">جاري التحميل…</div></div>`;
+ box.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{S.k=b.dataset.sk;stockTab(kind,box)});
+ const g=$('#skgo_'+kind);if(g)g.onclick=()=>{S.f=v('#skf_'+kind);S.t=v('#skt_'+kind);stockTab(kind,box)};
+ call('stockView',{kind,from:f,to:t}).then(r=>{const b=box.querySelector('.skb');if(b)b.innerHTML=kind==='pad'?padStockHtml(r):whiteStockHtml(r)}).catch(e=>{const b=box.querySelector('.skb');if(b)b.innerHTML=`<div class="card note warn">${e.net?'مفيش اتصال — افتح التبويب تاني لما النت يرجع':esc(e.message)}</div>`})}
+const tn=x=>fx(x,2);
+function padStockHtml(r){const P=r.parts||[],W=(D.warehouses||[]).map(w=>w.name),by={};
+ P.forEach(x=>{const w=String(x.wh).split(' / ')[0];(by[w]=by[w]||[]).push(x)});Object.keys(by).forEach(w=>{if(W.indexOf(w)<0)W.push(w)});
+ const sm=(L,k)=>L.reduce((a,x)=>a+(+x[k]||0),0),dir=r.direct||{t:0,n:0};
+ const tot=`<div class="card" style="border:2px solid #2e7d32"><h2>الإجمالي</h2><div class="kpis">${K2(tn(sm(P,'bal')),'الرصيد دلوقتي (طن)')}${K2(tn(sm(P,'pin')),'دخل المخازن في الفترة (طن)')}${K2(tn(sm(P,'pout')),'اتسحب للمصنع في الفترة (طن)')}${K2(tn(dir.t),'مباشر للمصنع في الفترة (طن)')}</div></div>`;
+ const wh=W.map(w=>{const L=by[w]||[],wo=(D.warehouses||[]).find(x=>x.name===w),n=wo?wo.parts:0,keys=[...new Set(Array.from({length:n},(_,i)=>w+' / جزء '+(i+1)).concat(L.map(x=>x.wh)))],row=k=>L.find(x=>x.wh===k)||{bal:0,pin:0,pout:0,nin:0,nout:0,moist:null},b=sm(L,'bal');
+  return `<details class="card"><summary style="cursor:pointer"><b style="font-size:18px">${esc(w)}</b> — الرصيد <b class="${b<0?'bad':''}">${tn(b)} طن</b><br><small>دخل ${tn(sm(L,'pin'))} ط · اتسحب ${tn(sm(L,'pout'))} ط (في الفترة) — اضغط للأجزاء</small></summary>
+   ${tbl(['الجزء','الرصيد (طن)','دخل','اتسحب','رطوبة الداخل'],keys.map(k=>{const x=row(k);return [{h:esc(whLbl(k).split(' / ')[1]||k)},{h:`<b class="${x.bal<0?'bad':''}">${tn(x.bal)}</b>`},x.pin?tn(x.pin)+' ('+x.nin+')':'',x.pout?tn(x.pout)+' ('+x.nout+')':'',x.moist==null?'—':fx(x.moist,2)+'%']}))}</details>`}).join('');
+ const mv=(r.moves||[]);
+ return tot+wh+`<div class="card"><h2>الحركة في الفترة</h2>${mv.length?tbl(['اليوم','الوقت','النوع','المخزن','طن','رطوبة','المورّد / العربية','سجّله'],mv.map(x=>[x.d,x.tm,x.kind,{h:esc(x.wh?whLbl(x.wh):'—')+(x.spl?'<br><small style="color:#b26a00">🔀 '+esc(x.spl)+'</small>':'')},tn(x.net),x.moist==null?'—':fx(x.moist,2)+'%',[x.sup,x.truck].filter(Boolean).join(' · '),x.by])):'<p class="note">مفيش حركة في الفترة دي.</p>'}</div>`}
+function whiteStockHtml(r){const T=r.types||[],B=r.bal||{},PE=r.per||{},LC=r.lastCount||{},kg=t=>(/25$/.test(t)?25:50),ton=(t,q)=>q*kg(t)/1000,sm=f=>T.reduce((a,t)=>a+f(t),0);
+ const tot=`<div class="card" style="border:2px solid #1565c0"><h2>الإجمالي</h2><div class="kpis">${K2(fx(sm(t=>B[t]||0),0),'الرصيد دلوقتي (شكارة)')}${K2(tn(sm(t=>ton(t,B[t]||0))),'الرصيد دلوقتي (طن)')}${K2(tn(sm(t=>ton(t,(PE[t]||{}).prod||0))),'إنتاج في الفترة (طن)')}${K2(tn(sm(t=>ton(t,(PE[t]||{}).out||0))),'طالع في الفترة (طن)')}</div></div>`;
+ const tb=`<div class="card"><h2>حسب الصنف <small>(شكارة)</small></h2>${tbl(['الصنف','الرصيد','طن','إنتاج','مرتجع','طالع','آخر جرد'],T.map(t=>{const p=PE[t]||{},b=B[t]||0,l=LC[t];return [t,{h:`<b class="${b<0?'bad':''}">${fx(b,0)}</b>`},tn(ton(t,b)),p.prod?fx(p.prod,0):'',p.ret?fx(p.ret,0):'',p.out?fx(p.out,0):'',l?fx(l.qty,0)+' — '+String(new Date(l.at).toISOString()).slice(5,10):'']}))}<p class="note">الرصيد = الإنتاج + المرتجع − الطالع، ولو اتعمل جرد بيبدأ منه.</p></div>`;
+ const mv=r.moves||[];
+ return tot+tb+`<div class="card"><h2>الحركة في الفترة</h2>${mv.length?tbl(['اليوم','الوقت','الحركة','الصنف','العدد','لمين / ملاحظة','سجّله'],mv.map(x=>[x.d,x.tm,x.kind,x.type||'كل الأصناف',fx(x.qty,0),x.to,x.by])):'<p class="note">مفيش حركة في الفترة دي.</p>'}</div>`}
 
 /* ---------- تقرير البادي: تختار جزء/أجزاء/مخازن/الكل ← الطن والعربيات ومتوسط الرطوبة ---------- */
 let PSEL={parts:[],kind:'دخول مخزن'};
@@ -1161,7 +1192,7 @@ function renderAbs(){const b=$('#absbox');if(!b||!D)return;const A=D.absent||{},
  b.querySelectorAll('[data-ab]').forEach(x=>x.onclick=()=>{const r=x.dataset.ab,was=!!A[r],ts=NOW(),cid='ab'+ts+r;x.disabled=true;
   call('events',{list:[{type:'غياب مسؤول',mach:r,cause:was?'رجع':'غايب',cid,ts}]}).then(()=>{if(was)delete A[r];else A[r]={at:ts};D.absent=A;renderAbs();needs();toast(was?'رجع ✓ ونقاطه رجعتله':'اتسجل غايب ✓ ونقاطه راحت لبديله')}).catch(e=>{x.disabled=false;toast(e.message)})})}
 function masterView(){
- $('#app').innerHTML=`<div id="mstat"></div><div id="mbtns" class="noprint"></div><div id="needs"></div><div id="look"></div><div id="lvbar" class="noprint"></div><div id="absbox"></div><div id="live"></div><div id="repwrap">
+ $('#app').innerHTML=`<div id="mstat"></div><div id="mbtns" class="noprint"></div><div id="needs"></div><div id="look"></div><div id="lvbar" class="noprint"></div><div id="absbox"></div><div id="pstbox" hidden></div><div id="wstbox" hidden></div><div id="live"></div><div id="repwrap">
  <div class="tabs noprint mtabs" id="mt">${[['dash','📊','اللوحة'],['charts','📈','الرسوم والنسب'],['time','⏱','تحليل الوقت'],['checks','🔎','الفحوصات'],['stops','⏸','الوقفات'],['perf','📐','الأداء والمقارنة'],['elec','⚡','الكهرباء'],['paddy','🌾','البادي والمخازن'],['parts','🧩','القطع'],['bags','🛍','الشكاير'],['add','✍️','تسجيل'],['eval','⭐','التقييم'],['admin','⚙️','الإدارة']].filter(([k])=>!VIEW||!['add','admin'].includes(k)).map(([k,i,l])=>`<button data-t="${k}" class="${P.tab===k?'on':''}"><span>${i}</span>${l}</button>`).join('')}</div>
  <div class="card noprint pbar"><div class="tabs" id="per" style="margin:0">${[['today','النهارده'],['yest','امبارح'],['week','آخر 7 أيام'],['per','الفترة دي'],['pper','الفترة اللي فاتت'],['month','الشهر ده']].map(([k,l])=>`<button data-p="${k}">${l}</button>`).join('')}</div>
  <details style="margin-top:6px"><summary class="lbl" style="cursor:pointer">📅 تاريخ مخصص / وردية معينة</summary><div class="form" style="margin-top:6px"><label>من<input type="date" id="f1" value="${P.from}"></label><label>إلى<input type="date" id="f2" value="${P.to}"></label>${sel('sh','الوردية',['الكل','نهاري','ليلي'],P.shift)}<button class="btn" id="go" style="align-self:end">عرض</button></div></details>
@@ -1398,7 +1429,7 @@ function wireParts(){const L=D.partsStock||[];
  if($('#pnew'))$('#pnew').onclick=()=>modal('➕ صنف جديد في مخزن القطع',txt('pk','اسم الصنف (مثال: رول كسكادير 10 بوصة)','')+num('pq','الرصيد الحالي')+num('pq_min','الحد الأدنى')+num('pq_lead','مدة التوريد (يوم)'),()=>{if(!v('#pk'))return 'اكتب الاسم';
   call('partMove',{item:v('#pk'),kind:'صنف جديد',qty:+v('#pq')||0,min:+v('#pq_min')||0,lead:v('#pq_lead'),cid:'pn'+Date.now().toString(36)}).then(r=>{toast('اتضاف ✓');partsSaved(r)}).catch(e=>toast(e.message))},'إضافة')}
 /* ---------- تبويبات شاشة المدير + «محتاج نظرة» ---------- */
-const LVT=[['now','🟢','الآن'],['todo','✅','عليك دلوقتي'],['act','📋','اللي بيحصل'],['ck','🔎','الفحص'],['crew','👷','العمال والنظافة'],['prod','📦','الإنتاج'],['abs','👥','الحضور'],['rep','📊','التقارير والإدارة']];
+const LVT=[['now','🟢','الآن'],['todo','✅','عليك دلوقتي'],['act','📋','اللي بيحصل'],['ck','🔎','الفحص'],['crew','👷','العمال والنظافة'],['prod','📦','الإنتاج'],['abs','👥','الحضور'],['pst','🌾','مخزون البادي'],['wst','🍚','مخزون الأبيض'],['rep','📊','التقارير والإدارة']];
 function prodMasterHtml(){const L=D.prodRecv||[],R=(D.returns||[]).slice(0,5),O=D.outs||[];if(!L.length&&!R.length&&!O.length&&!D.stock)return '';
  const td=today(),OT={};O.filter(r=>new Date(r.at).toISOString().slice(0,10)===td||NOW()-r.at<864e5).forEach(r=>OT[r.type]=(OT[r.type]||0)+r.qty);
  const st={pending:['⏳ مستني استلام','#b26a00'],ok:['✅ مطابق','#2e7d32'],diff:['⚠ فيه فرق','#c62828']};
@@ -1481,12 +1512,13 @@ function renderLV(){const bar=$('#lvbar');if(!bar||!$('#live'))return;
  if(!P.lv){const I=lookItems();P.lv=I.length?I[0].lv:'now'}
  if($('#hbt'))$('#hbt').onclick=()=>{const on=!D.huskBagsM;call('setSettings',{vals:{husk_bags:on?'on':'off'}}).then(()=>{D.huskBagsM=on;toast(on?'النخالة هتتسجل شكاير ✓ — والوردية اللي نخالتها اتسجلت هتتحسب بالمعلوم':'النخالة رجعت للمعادلة ✓');live(D.state)}).catch(e=>toast(e.message))};
  const nw=document.querySelector('#live section[data-lv="now"]');if(nw&&!nw.textContent.trim())nw.innerHTML='<p class="note" style="text-align:center;margin:6px 0">✅ مفيش أعطال أو وقفات مفتوحة دلوقتي — التفاصيل في باقي التبويبات</p>';
- const has=k=>k==='rep'||k==='abs'||(()=>{const x=document.querySelector('#live section[data-lv="'+k+'"]');return x&&x.textContent.trim().length>0})();
+ const has=k=>k==='rep'||k==='abs'||k==='pst'||k==='wst'||(()=>{const x=document.querySelector('#live section[data-lv="'+k+'"]');return x&&x.textContent.trim().length>0})();
  const T=LVT.filter(([k])=>has(k));if(!T.some(x=>x[0]===P.lv))P.lv='now';const C=lvCounts(),sig=P.lv+JSON.stringify(C)+T.length;
  if(sig!==LVSIG){LVSIG=sig;bar.innerHTML=`<div class="tabs mlv">${T.map(([k,i,l])=>`<button type="button" data-lv="${k}" class="${P.lv===k?'on':''}"><span>${i}</span>${l}${C[k]?`<em class="bdg">${C[k]}</em>`:''}</button>`).join('')}</div>`;
   bar.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{P.lv=b.dataset.lv;renderLV();window.scrollTo({top:bar.offsetTop-70,behavior:'smooth'})})}
  const t=P.lv;document.querySelectorAll('#live section[data-lv]').forEach(x=>x.hidden=x.dataset.lv!==t);
- const mn=$('#live .mnow');if(mn)mn.hidden=t==='rep'||t==='abs';if($('#absbox'))$('#absbox').hidden=t!=='abs';if($('#repwrap'))$('#repwrap').hidden=t!=='rep';
+ const mn=$('#live .mnow');if(mn)mn.hidden=t==='rep'||t==='abs'||t==='pst'||t==='wst';if($('#absbox'))$('#absbox').hidden=t!=='abs';
+ [['pst','pad'],['wst','white']].forEach(([k,kd])=>{const x=$('#'+k+'box');if(!x)return;x.hidden=t!==k;if(t!==k)x.dataset.k='';else if(x.dataset.k!=='1'){x.dataset.k='1';stockTab(kd,x)}});if($('#repwrap'))$('#repwrap').hidden=t!=='rep';
  renderLook()}
 function lookTarget(lv,key){const sec=document.querySelector('#live section[data-lv="'+lv+'"]'),k=String(key||'').split('|'),txt=(el,q)=>[...(sec?sec.querySelectorAll(q):[])].find(e=>e.textContent.trim().indexOf(el)===0);
  if(lv==='abs')return $('#absbox');if(!sec)return null;
