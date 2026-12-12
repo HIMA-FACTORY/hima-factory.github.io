@@ -5627,13 +5627,18 @@ function currentName() {
 function refreshStatus() {
   var name = currentName();
   if (!name) { document.getElementById('statusLine').textContent = ''; return; }
+  // ⚡ من الكشف اللي على الموبايل الأول (من غير ما نسأل الشيت كل ما تختار اسم — وقت الزحمة ده كان بيزوّد الضغط)
+  try {
+    var br = (typeof boardRow_ === 'function') ? boardRow_(name) : null;
+    if (br && !fixedName) { document.getElementById('statusLine').textContent = 'حضور: ' + (br.inPrev ? '—' : (br.inT || '—')) + '   |   انصراف: ' + (br.outT || '—'); return; }
+  } catch (eB) {}
   document.getElementById('statusLine').textContent = 'جارٍ تحميل الحالة...';
   google.script.run.withSuccessHandler(function (st) {
     var sl = document.getElementById('statusLine');
     if (st.day) { sl.innerHTML = '<b style="color:#0369a1">' + esc_(st.dayLbl || st.day) + ' — النهارده</b><div style="font-size:12px;color:#475569">متسجّل في الكشف (طلب اتوافق عليه أو من الإدارة). مش محتاج يسجّل حضور/انصراف.</div>'; return; }
     sl.textContent = 'حضور: ' + (st.checkIn || '—') + '   |   انصراف: ' + (st.checkOut || '—');
   }).withFailureHandler(function () {
-    document.getElementById('statusLine').textContent = 'الحالة غير متاحة (مفيش اتصال)';
+    document.getElementById('statusLine').textContent = 'الحالة مش ظاهرة دلوقتي (الشيت مشغول) — التسجيل شغال عادي';
   }).getStatus(name);
 }
 
@@ -5677,8 +5682,43 @@ function adminPunchDo_(name, type, date, mode, time, note, done) {
 }
 function adminMainPunch_(name, type) {
   if (!confirm('تسجيل ' + (type === 'in' ? 'حضور' : 'انصراف') + ' ' + name + ' الآن بصلاحية الإدارة (من غير شرط الموقع)؟')) return;
-  adminPunchDo_(name, type, adminShiftDate_(name, ''), 'now', '', 'من الشاشة الرئيسية (بصلاحية الإدارة)');
+  // ⚡ طابور في الخلفية: الماستر مايستناش السيرفر وقت الزحمة — بيتسجّل بوقت الضغطة نفسها، ولو «مشغول» بيعيد لوحده
+  var ts = nowCorrected_(), hm = offTimeStr_(ts), id = 'am' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  var it = { id: id, name: name, type: type, date: adminShiftDate_(name, hm), time: hm, ts: ts, n: 0 };
+  var q = lsGet_('adm_punch_q_v1', []); q.push(it); lsSet_('adm_punch_q_v1', q);
+  try { attHistAdd_({ id: id, name: name, type: type, ts: ts }, 'queued', '⚡ بصلاحية الإدارة — بيتسجّل في الخلفية بوقت ' + hm); } catch (eH) {}
+  var msg = document.getElementById('mainMsg');
+  msg.textContent = '✅ اتحفظ ' + (type === 'in' ? 'حضور' : 'انصراف') + ' ' + name + ' الساعة ' + hm + ' (بصلاحية الإدارة) — بيتسجّل في الخلفية. اختار اللي بعده 👇'; msg.className = 'msg ok';
+  try { markBoardLocal_(name, type, hm); } catch (eM) {}
+  try { var sel = document.getElementById('empSelect'); if (sel && !fixedName) { sel.value = ''; refreshStatus(); } } catch (eS) {}
+  admQRun_();
 }
+var admQBusy_ = false, admQT_ = null;
+function admQRun_() {
+  if (admQBusy_) return;
+  var q = lsGet_('adm_punch_q_v1', []); if (!q.length) return;
+  if (!admPw) return;   // محتاج دخول الماستر — هيكمّل أول ما يدخل
+  var it = q[0]; admQBusy_ = true;
+  var next = function (drop, wait) {
+    admQBusy_ = false;
+    var q2 = lsGet_('adm_punch_q_v1', []);
+    if (drop) { q2 = q2.filter(function (x) { return x.id !== it.id; }); lsSet_('adm_punch_q_v1', q2); }
+    else { q2.forEach(function (x) { if (x.id === it.id) x.n = (x.n || 0) + 1; }); lsSet_('adm_punch_q_v1', q2); }
+    clearTimeout(admQT_); admQT_ = setTimeout(admQRun_, wait || 300);
+  };
+  google.script.run.withSuccessHandler(function (r) {
+    if (r && r.ok) { try { attHistSet_(it.id, 'ok', r.data.message); } catch (e) {} try { refreshStatus(); } catch (e2) {} next(true); return; }
+    var er = (r && r.error) || 'حصل خطأ.';
+    if (/متسجل بالفعل/.test(er)) { try { attHistSet_(it.id, 'ok', er); } catch (e) {} next(true); return; }
+    if (/مشغول|مهلة|Lock|timed out/i.test(er) && (it.n || 0) < 40) { next(false, Math.min(30000, 4000 + 2000 * (it.n || 0))); return; }   // زحمة: نعيد لوحده
+    if (/كلمة المرور غلط|محاولات كتير|لسه متفعّلتش/.test(er)) { admPw = ''; admQBusy_ = false; return; }
+    try { attHistSet_(it.id, 'rej', er); } catch (e) {}
+    var m = document.getElementById('mainMsg'); if (m) { m.textContent = '❌ ' + it.name + ': ' + er; m.className = 'msg err'; }
+    next(true);
+  }).withFailureHandler(function () { next(false, 8000); })
+    .adminCall(admPwD_(), 'punch', { name: it.name, type: it.type, date: it.date, mode: 'custom', time: it.time, strict: true, note: 'من الشاشة الرئيسية (بصلاحية الإدارة) — وقت الضغطة ' + it.time });
+}
+setInterval(function () { if (!admQBusy_ && lsGet_('adm_punch_q_v1', []).length) admQRun_(); }, 20000);
 function startFlow(type, fromFix) {
   if (!fromFix) retryCtx_ = null;
   startGeoWarm_();
@@ -6221,6 +6261,14 @@ function renderLeaderPanel_(box) {
   s += '<div style="font-size:12px;color:#64748b;margin-top:6px">التسجيل بيتحسب بس لما يظهر في «✅ وصلت». ' + (bd && bd.at ? 'آخر تحديث للكشف ' + new Date(bd.at).toTimeString().slice(0, 5) + '.' : '') + '</div></div>';
   box.innerHTML = s; box.style.display = 'block';
 }
+function histDay_(d) {   // 📅 اليوم بالاسم + التاريخ (النهارده / امبارح)
+  if (!d) return '';
+  var p = String(d).split('-'); if (p.length < 3) return esc_(d);
+  var dt = new Date(+p[0], +p[1] - 1, +p[2]), t = new Date(); t.setHours(0, 0, 0, 0);
+  var diff = Math.round((t - dt) / 864e5), dd = p[2] + '/' + p[1];
+  var wd = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'][dt.getDay()];
+  return (diff === 0 ? 'النهارده' : diff === 1 ? 'امبارح' : wd) + ' ' + dd;
+}
 function renderAttHist_() {
   var box = document.getElementById('attHist'); if (!box) return;
   attHistCut_();
@@ -6243,7 +6291,7 @@ function renderAttHist_() {
   var ttl = phase === 'in' ? '✅ الحضور دلوقتي' : (phase === 'out' ? '🚪 الانصراف دلوقتي' : '🧾 آخر محاولاتي');
   var html = '<details' + (pend || fixN || phase ? ' open' : '') + '><summary>' + ttl + ' (' + h.length + ')' + (pend ? ' — <b style="color:#b91c1c">' + pend + ' لسه ماوصلتش</b>' : '') + '</summary>';
   h.forEach(function (x) {
-    html += '<div style="padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:13px">' + (ic[x.st] || x.st) + ' — ' + (x.type === 'in' ? 'حضور' : 'انصراف') + ' ' + esc_(x.name || '') + ' (' + x.t + ') <span style="color:#64748b">#' + esc_(x.code) + '</span>' +
+    html += '<div style="padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:13px">' + (x.type === 'in' ? '<span style="display:inline-block;background:#16a34a;color:#fff;border-radius:6px;padding:1px 7px;font-weight:700">✅ حضور</span>' : '<span style="display:inline-block;background:#dc2626;color:#fff;border-radius:6px;padding:1px 7px;font-weight:700">🚪 انصراف</span>') + ' <b>' + esc_(x.name || '') + '</b> <span style="display:inline-block;background:#f1f5f9;border-radius:6px;padding:0 6px;color:#334155">📅 ' + histDay_(x.d) + ' · ' + x.t + '</span><div style="font-size:12px">' + (ic[x.st] || x.st) + ' <span style="color:#64748b">#' + esc_(x.code) + '</span></div>' +
       (x.txt && x.st !== 'ok' ? '<div style="color:#64748b">' + esc_(x.txt) + '</div>' : '') + attFixBtn_(x) + '</div>';
   });
   box.innerHTML = html + '<div style="font-size:12px;color:#64748b;margin-top:6px">التسجيل ماينفعش يتحسب إلا لو ظهر عليه ✅ وصل السيرفر ورقم إيصال.' +
