@@ -82,6 +82,17 @@ th{color:var(--mute);font-weight:500;white-space:nowrap}td.n{text-align:end;whit
 
 /* ===== تنسيق مريح للعين ===== */
 [hidden]{display:none!important}
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;background:#fffdf7;border-top:1px solid var(--line);box-shadow:0 -3px 12px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom)}
+#bnav button{flex:1;border:0;background:none;padding:7px 2px 6px;font:inherit;font-size:13px;font-weight:700;color:#5b625d;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;min-height:58px}
+#bnav button span{font-size:22px;line-height:1.1}#bnav button.on{color:#1b5e20;background:#e8f2e9;box-shadow:inset 0 3px 0 #2e7d32}
+#bnav .bdg{position:absolute;top:3px;right:calc(50% - 26px);background:#c62828;color:#fff;border-radius:10px;font-size:11px;font-style:normal;padding:0 6px;line-height:18px}
+body.hasnav{padding-bottom:84px}body.hasnav #dock{display:none!important}body:has(#modal:not(:empty)) #bnav{display:none}
+.stc .st.c-off{grid-column:1/-1;min-height:40px;padding:6px 10px;background:#eceff1;color:#37474f;border:1px solid #b0bec5;box-shadow:none}.stc .st.c-off small{display:none}.stc .st.c-off b{font-size:15px}
+.qrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.qrow button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#f8f7f2;font:inherit;font-weight:800;font-size:15px;color:var(--ink)}
+.secT{font-size:17px;font-weight:800;margin:14px 4px 6px;color:#2f3a33}
+.tdg{margin-bottom:10px}.tdg h3{font-size:15px;margin:10px 2px 6px;display:flex;align-items:center;gap:6px}.tdg h3 i{font-style:normal;font-size:12px;font-weight:700;color:#fff;border-radius:8px;padding:1px 7px}
+.todo.ok{background:#eef3ef;color:#2f3a33;border-color:#cfdcd2}.todo .tt{display:inline-block;font-size:12px;font-weight:800;border-radius:7px;padding:0 6px;margin-left:6px;background:rgba(255,255,255,.28)}.todo.ok .tt{background:#dfe8e1}
+.tdmore{width:100%;margin-top:6px;min-height:44px;border-radius:12px;border:1px dashed #9aa59d;background:#fff;font:inherit;font-weight:800;color:#2f3a33}
 .whonm{font-size:18px;font-weight:800}
 .todonext{margin-top:8px;padding:8px 10px;border-radius:10px;background:#eceff1;color:#37474f;font-size:14.5px}
 .steph{display:flex;align-items:center;gap:8px;margin:2px 0 8px;flex-wrap:wrap}.steph span{flex:none;width:30px;height:30px;border-radius:50%;background:var(--g2);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px}.steph b{font-size:17px}.steph small{width:100%;color:#4a524c;font-size:13px;margin-inline-start:38px;margin-top:-6px}
@@ -396,7 +407,7 @@ async function start(){
  renderRole();
  if(OPR||ROLE==='fore')setTimeout(showWarnings,500);setTimeout(showNudges,900);shiftRelogin();
 }
-function renderRole(){({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]()}
+function renderRole(){({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]();document.body.classList.toggle('hasnav',!!document.getElementById('bnav'))}
 function logout(msg){PIN='';NAME='';TOK='';LS.set('pin','');LS.set('name','');LS.set('tok','');LS.set('lshift','');LS.set('lsat',0);login(msg)}
 /* الموبايل المشترك: مع كل وردية جديدة (أو بعد 13 ساعة) يسأل «انت مين؟» — بعد ما يبعت اللي عليه */
 function shiftRelogin(){if(ROLE==='master'||VIEW||!PIN||!D||!D.cur||$('#lf')||$('#modal').firstChild)return;const k=D.cur.day+'|'+D.cur.shift,ls=LS.get('lshift',''),at=LS.get('lsat',0);
@@ -810,14 +821,11 @@ setInterval(()=>{if($('#clean'))renderClean()},60000);
 /* ---------- رابط رئيس العمال ---------- */
 let FT=LS.get('ftab','run');
 function foreView(){
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${stepArrive()}
- <div class="stepw">${stepH(2,'الاستلام: المصنع والحاسي')}${handCard('in')}</div>
- <div class="stepw">${stepH(3,'عليك دلوقتي','بالترتيب — اللي تخلصه يختفي')}<div id="todo"></div><div id="pwbox"></div></div>
- <div class="stepw">${stepH(4,'متابعة البادي والكهرباء')}${paddyCard()}${cleanCard()}<div class="card"><button class="big blue" id="fpw" style="width:100%">⚡ حدث كهرباء (انقطاع / تذبذب)</button></div></div>
- <div class="stepw">${stepH(5,'نهاية الوردية: التسليم')}${handCard('out')}</div>
- ${moreBox(bagsCard())}${msgBtn()}
- <div hidden>${checksCard()+crewCard()+spotsCard()+voltCard()+pmCard()}</div>${myEvalCard()}<span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
- window.__ftShow=null;$('#fpw').onclick=OPA.power;wireSteps();
+ const add=`<div class="secT">➕ تسجيل</div>${paddyCard()}${cleanCard()}<div class="card"><button class="big blue" id="fpw" style="width:100%">⚡ حدث كهرباء (انقطاع / تذبذب)</button></div>${bagsCard()}`;
+ const shift=`<div class="secT">🔁 الوردية</div>${handCard('in')}${handCard('out')}${msgBtn()}${myEvalCard()}`;
+ $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${homeTodo()}`],
+  ['all','✅','المواعيد',allTab(hideCards(checksCard()+crewCard()+spotsCard()+voltCard()+pmCard()))],['add','➕','تسجيل',add],['shift','🔁','الوردية',shift]])+stHid+'<div id="open" hidden></div>';
+ window.__ftShow=null;$('#fpw').onclick=OPA.power;wireTabs();wireSteps();
  renderOpen();renderChecks();renderCrew();renderVolt();loadBags();loadMyEval();wirePaddySt();renderPaddySt();renderClean();renderPower();setTimeout(todo,600);
 }
 
@@ -922,28 +930,38 @@ function outAdd(){modal('🚚 طالع من المصنع',`<div class="wide"><di
  $('#modal').addEventListener('click',()=>setTimeout(ob,0));$('#ot_q').addEventListener('input',ob)}
 function renderOuts(){const b=$('#outl');if(!b)return;const L=(D.outs||[]).slice(0,8);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · لـ '+esc(r.from):''}${r.note?' · '+esc(r.note):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
 function renderReturns(){const b=$('#retl');if(!b)return;const L=(D.returns||[]).slice(0,6);b.innerHTML=L.length?`<div style="margin-top:8px;font-size:14px">${L.map(r=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(r.type)} · <b>${r.qty}</b> شكارة${r.from?' · من '+esc(r.from):''}</span><small style="color:var(--mute)">${hm(r.at)}</small></div>`).join('')}</div>`:''}
+/* ---------- شكل الروابط: تبويبات تحت الشاشة (الرئيسية · المواعيد · تسجيل · الوردية) ---------- */
+const TABS={};
+function tabShell(T){T=T.filter(Boolean);const cur=T.some(t=>t[0]===TABS[ROLE])?TABS[ROLE]:T[0][0];
+ return T.map(t=>`<div class="tabp" data-tp="${t[0]}"${t[0]===cur?'':' hidden'}>${t[3]}</div>`).join('')+`<nav id="bnav">${T.map(t=>`<button type="button" data-tb2="${t[0]}" class="${t[0]===cur?'on':''}"><span>${t[1]}</span>${t[2]}<i class="bdg" hidden></i></button>`).join('')}</nav>`}
+function wireTabs(){document.querySelectorAll('[data-tb2]').forEach(b=>b.onclick=()=>goTab(b.dataset.tb2))}
+function goTab(k){TABS[ROLE]=k;document.querySelectorAll('.tabp').forEach(p=>p.hidden=p.dataset.tp!==k);document.querySelectorAll('[data-tb2]').forEach(b=>b.classList.toggle('on',b.dataset.tb2===k));window.scrollTo({top:0})}
+function showEl(el){if(!el)return;const p=el.closest('.tabp');if(p&&p.hidden)goTab(p.dataset.tp);setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)},80)}
+const homeTodo=()=>`<div class="secT">✅ اللي عليك دلوقتي</div><div id="todo"></div><div id="pwbox"></div>`;
+const allTab=extra=>`<div class="secT">✅ كل المواعيد</div><p class="note" style="margin:0 4px 6px">مترتبة بنوعها — المتأخر أحمر، واللي جه ميعاده برتقالي. دوس على أي بند تسجّله.</p><div id="tdall"></div>${extra||''}`;
+const hideCards=h=>`<div hidden id="ckhide">${h}</div>`;
+const stHid='<span id="chip" hidden></span><span id="since" hidden></span>';
 function opView(){
  if(ROLE==='op'&&!isHolder())return opLimitedView();
- const minis=`<div class="minis">
-  <button class="mini" data-a="power"><span>⚡</span>حدث كهرباء</button>
+ const grid=`<div class="minis">
   <button class="mini" data-a="defect"><span>🔍</span>أرز في الفاقد</button>
   <button class="mini" data-a="work"><span>🔧</span>حل بديل</button>
   <button class="mini" data-a="retour"><span>♻</span>ريتور</button>
   <button class="mini" data-a="muf"><span>🟡</span>مفوضية</button>
   <button class="mini" data-a="comp"><span>🔁</span>كمبروسر</button>${D.gen?'<button class="mini" data-a="gen"><span>🔋</span>المولد</button>':''}
-  <button class="mini" data-a="meter"><span>🔢</span>عداد الكهرباء (لو الكهربائي مش موجود)</button></div>`;
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div>
- ${stepArrive()}
- <div class="card stepc">${stepH(2,ROLE==='asst'?'استلام عدة المصنع':'استلام وتسليم الوردية')}${ROLE==='asst'?'<div id="tools"></div>':'<div id="ophand"></div>'}</div>
- <div class="stepw">${stepH(3,'عليك دلوقتي','بالترتيب — اللي تخلصه يختفي')}<div id="todo"></div><div id="pwbox"></div></div>
- <div class="card stepc">${stepH(4,'حالة المصنع')}${ctrlCard()}<div id="main" class="stgrid"></div><div id="open" class="open"></div><div class="btns" style="margin-top:10px"><button class="big" data-a="rolls">🛞 رولات</button><button class="big" data-a="tamas">🔩 طامات</button></div></div>
- <span id="chip" hidden></span><span id="since" hidden></span>
- ${moreBox(minis+(ROLE==='op'&&(D.tools||[]).length?toolsCard():'')+bagsCard())}
- <div class="card stepc">${stepH(5,'نهاية الوردية')}<button class="big" data-a="end" style="width:100%">📋 إنتاج آخر الوردية</button><p class="note" style="margin:6px 0 0">وبعدها سلّم الوردية من خطوة ②.</p></div>
- ${msgBtn()}
- ${moreBox(checksCard()+voltCard()+pmCard(),'📂 كل المواعيد بالتفصيل')}${myEvalCard()}`;
+  <button class="mini" data-a="meter"><span>🔢</span>عداد الكهرباء</button>
+  <button class="mini" data-a="rolls"><span>🛞</span>رولات</button>
+  <button class="mini" data-a="tamas"><span>🔩</span>طامات</button></div>`;
+ const home=`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div>
+  <div class="card stc" style="padding:10px"><div id="main" class="stgrid"></div><div id="open" class="open"></div>
+  <div class="qrow"><button type="button" data-a="power">⚡ كهرباء</button><button type="button" data-a="rolls">🛞 رولات</button><button type="button" data-a="tamas">🔩 طامات</button></div></div>
+  ${ctrlCard()}${homeTodo()}`;
+ const shift=`<div class="secT">🔁 الوردية</div><div class="card">${'<h2>'+(ROLE==='asst'?'🧰 عدة المصنع':'📥📤 استلام وتسليم الوردية')+'</h2>'}${ROLE==='asst'?'<div id="tools"></div>':'<div id="ophand"></div>'}</div>
+  <div class="card"><h2>📋 آخر الوردية</h2><button class="big" data-a="end" style="width:100%">📋 إنتاج آخر الوردية</button><p class="note" style="margin:6px 0 0">بعد ما تسجّل الإنتاج، سلّم الوردية من الكارت اللي فوق.</p></div>
+  ${ROLE==='op'&&(D.tools||[]).length?toolsCard():''}${msgBtn()}${myEvalCard()}`;
+ $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',home],['all','✅','المواعيد',allTab(hideCards(checksCard()+voltCard()+pmCard()))],['add','➕','تسجيل',`<div class="secT">➕ تسجيل</div><div class="card">${grid}</div>${bagsCard()}`],['shift','🔁','الوردية',shift]])+stHid;
  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>OPA[b.dataset.a]());
- wireSteps();renderOpen();renderChecks();renderVolt();renderRounds('pm');renderOpHand();renderTools();renderPower();loadBags();loadMyEval();setTimeout(todo,600);
+ wireTabs();wireSteps();renderOpen();renderChecks();renderVolt();renderRounds('pm');renderOpHand();renderTools();renderPower();loadBags();loadMyEval();setTimeout(todo,600);
 }
 function renderOpen(){if($('#ophand'))setTimeout(renderOpHand,0);
  if(!$('#chip'))return;const s=D.state||{line:'متوقف',open:[]};
@@ -1053,27 +1071,25 @@ function wireCtrl(){if($('#ctlh'))$('#ctlh').onclick=()=>modal('🤝 تسليم 
  if($('#ctlb'))$('#ctlb').onclick=()=>call('ctrlHand',{to:'op'}).then(c=>{D.ctrl=c;toast('التحكم رجع للمشغل ✓');renderRole()}).catch(e=>toast(e.message))}
 /* المشغل لما مش ماسك المصنع: فحوصاته وجهده بس */
 function opLimitedView(){
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${stepArrive()}${ctrlCard()}
- <div class="stepw">${stepH(3,'عليك دلوقتي','بالترتيب — اللي تخلصه يختفي')}<div id="todo"></div><div id="pwbox"></div></div>
- ${(D.tools||[]).length?moreBox(toolsCard()):''}${msgBtn()}${moreBox(checksCard()+voltCard()+pmCard(),'📂 كل المواعيد بالتفصيل')}${myEvalCard()}<span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
- wireSteps();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,600)}
+ $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${ctrlCard()}${homeTodo()}`],
+  ['all','✅','المواعيد',allTab(hideCards(checksCard()+voltCard()+pmCard()))],
+  ['shift','🔁','الوردية',`<div class="secT">🔁 الوردية</div>${(D.tools||[]).length?toolsCard():''}${msgBtn()}${myEvalCard()}`]])+stHid+'<div id="open" hidden></div>';
+ wireTabs();wireSteps();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,600)}
 function asstView(){const SO=D.ctrl?D.ctrl.holder==='asst':!!D.asstState;if(SO)return opView();
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${stepArrive()}
- <div class="card stepc">${stepH(2,'استلام عدة المصنع')}<div id="tools"></div></div>
- <div class="stepw">${stepH(3,'عليك دلوقتي','بالترتيب — اللي تخلصه يختفي')}<div id="todo"></div><div id="pwbox"></div></div>
- ${ctrlCard()}${msgBtn()}${moreBox(checksCard()+voltCard()+pmCard(),'📂 كل المواعيد بالتفصيل')}${myEvalCard()}<span id="chip" hidden></span><span id="since" hidden></span><div id="open" hidden></div>`;
- wireSteps();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,600);
+ $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${ctrlCard()}${homeTodo()}`],
+  ['all','✅','المواعيد',allTab(hideCards(checksCard()+voltCard()+pmCard()))],
+  ['shift','🔁','الوردية',`<div class="secT">🔁 الوردية</div><div class="card"><h2>🧰 عدة المصنع</h2><div id="tools"></div></div>${msgBtn()}${myEvalCard()}`]])+stHid+'<div id="open" hidden></div>';
+ wireTabs();wireSteps();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,600);
 }
 function mtrLine(){const e=$('#mtrl');if(!e)return;const M=D.lastMeter,cu=D.cur||{};e.innerHTML=M?`آخر قراءة: <b>${fx(M.v,0)}</b> — ${esc(M.by||'')} · ${ago(M.at)}${cu.from&&M.at>=cu.from-1800000?' · <b class="good">✅ اتسجلت في الوردية دي</b>':' · <b class="bad">لسه ما اتسجلتش في الوردية دي</b>'}`:'لسه مفيش قراءات — سجّل أول قراءة.'}
 function elecView(){
- $('#app').innerHTML=`<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${stepArrive()}
- <div class="card stepc">${stepH(2,'الاستلام: قراءة العداد','وسجّلها تاني آخر الوردية')}<p class="note" id="mtrl" style="margin-top:0"></p><button class="big blue" id="mtr" style="width:100%">🔢 سجّل قراءة العداد</button></div>
- <div class="stepw">${stepH(3,'عليك دلوقتي','بالترتيب — اللي تخلصه يختفي')}<div id="todo"></div><div id="pwbox"></div></div>
- <div class="card stepc">${stepH(4,'أحداث الكهرباء')}<div id="open" class="open"></div><div class="btns"><button class="big blue" id="pw">⚡ حدث كهرباء</button><button class="big" id="ew">🛠 بداية شغل كهربائي</button>${D.gen?'<button class="big gray" id="gn">🔋 تشغيل المولد</button>':''}</div></div>
- <span id="chip" hidden></span><span id="since" hidden></span>
- ${msgBtn()}${moreBox(((D.checks||[]).some(c=>ckFor(c,SIDE))?checksCard():'')+watchCard()+erCard()+voltCard()+pmCard(),'📂 كل المواعيد بالتفصيل')}`;
+ const home=`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>
+  <div class="card" style="padding:10px"><button class="big blue" id="pw" style="width:100%;min-height:62px;font-size:20px">⚡ حدث كهرباء (انقطاع / تذبذب)</button>
+  <div class="btns" style="margin-top:8px"><button class="big" id="ew">🛠 بداية شغل كهربائي</button>${D.gen?'<button class="big gray" id="gn">🔋 تشغيل المولد</button>':''}</div><div id="open" class="open"></div></div>${homeTodo()}`;
+ const shift=`<div class="secT">🔁 الوردية</div><div class="card"><h2>🔢 عداد الكهرباء</h2><p class="note" id="mtrl" style="margin-top:0"></p><button class="big blue" id="mtr" style="width:100%">🔢 سجّل قراءة العداد</button><p class="note" style="margin:6px 0 0">أول الوردية وآخرها.</p></div>${msgBtn()}`;
+ $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',home],['all','✅','المواعيد',allTab(hideCards(((D.checks||[]).some(c=>ckFor(c,SIDE))?checksCard():'')+watchCard()+erCard()+voltCard()+pmCard()))],['shift','🔁','الوردية',shift]])+stHid;
  if(D.gen)$('#gn').onclick=OPA.gen;$('#mtr').onclick=OPA.meter;mtrLine();
- $('#pw').onclick=OPA.power;wireSteps();renderVolt();renderRounds('pm');renderRounds('er');renderWatch();renderChecks();renderPower();setTimeout(todo,600);
+ $('#pw').onclick=OPA.power;wireTabs();wireSteps();renderVolt();renderRounds('pm');renderRounds('er');renderWatch();renderChecks();renderPower();setTimeout(todo,600);
  $('#ew').onclick=()=>{modal('🛠 شغل كهربائي',stagesHtml()+chips('c','نوع الشغل',['إصلاح عطل','صيانة دورية','تركيب / تعديل','فحص'])+chips('ef','أثرها على الإنتاج',['وقّفت الإنتاج','طاقة مخفضة','الخط شغال'])+txt('n','الشغل اللي اتعمل','',1),()=>{if(!v('#m_mach'))return 'اختار الماكينة أو اللوحة';pushEvent({type:'شغل كهربائي',mach:v('#m_mach'),cause:v('#c'),effect:v('#ef'),note:v('#n')});renderOpen()});wireMach()};
  renderOpen();
 }
@@ -1232,7 +1248,8 @@ document.addEventListener('visibilitychange',wake);setInterval(wake,30000);
 /* «عليك دلوقتي» عند رئيس العمال: أقرب 4 حاجات ميعادها جه أو قرّب من كل التبويبات */
 function todo(){const b=$('#todo');if(!b)return;const it=[];
  document.querySelectorAll('#app .ckt').forEach(t=>{const c=t.querySelector('.ckclock'),n=t.querySelector('.ckh b')||t.querySelector('.ckh');const sec=t.closest('section');if(!c||!/\d/.test(c.textContent)||/مش بينتج/.test((t.querySelector('.cklbl')||{}).textContent||''))return; /* كل حاجة ليها ميعاد — مش بس القريبة */
-  const raw=(c&&c.textContent)||'',neg=raw[0]==='+',sec2=pmin(raw)*60;it.push({t,late:/late/.test(t.className),sec:neg?-sec2:sec2,k:(neg?-sec2:sec2)+(t.closest('#r_pm')?1e7:0),name:(n&&n.textContent||'').trim(),tab:sec&&sec.dataset.fs,raw})});
+  const raw=(c&&c.textContent)||'',neg=raw[0]==='+',sec2=pmin(raw)*60,nm=(n&&n.textContent||'').trim(),bx=t.closest('#chk,#r_crew,#r_spots,#vbox,#r_pm,#r_er,#wbox'),bid=bx?bx.id:'';
+  it.push({t,late:/late/.test(t.className),sec:neg?-sec2:sec2,k:(neg?-sec2:sec2)+(t.closest('#r_pm')?1e7:0),name:nm,tab:sec&&sec.dataset.fs,raw,typ:bid==='chk'?(/^نظافة/.test(nm)?'clean':'check'):bid==='r_crew'?'crew':bid==='r_spots'?'clean':bid==='vbox'||bid==='wbox'?'volt':bid==='r_pm'?'pm':bid==='r_er'?'er':''})});
  const H=D.cleanHand||{},cu=D.cur||{},TH=D.toolsHand||{},HB=Math.max(0,+((D.handBefore||{})[ROLE]??60))*60000,inW=cu.to&&NOW()>cu.to-HB,lateW=cu.to&&NOW()>cu.to-Math.min(HB,900000);
  if(ROLE==='asst'){if(!(TH['عدة استلام']&&sameShift(TH['عدة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام عدة المصنع',tab:'',raw:'',tools:1});if(inW&&!(TH['عدة تسليم']&&sameShift(TH['عدة تسليم'])))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم عدة المصنع',tab:'',raw:'',tools:1})}
  else if(ROLE==='fore'&&!(H['نظافة استلام']&&sameShift(H['نظافة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام المصنع: نضيف ولا لأ؟',tab:'clean',raw:'',hand:1});
@@ -1240,6 +1257,12 @@ function todo(){const b=$('#todo');if(!b)return;const it=[];
  if(ROLE==='fore'&&inW&&!(H['نظافة تسليم']&&sameShift(H['نظافة تسليم'])))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم المصنع: نضيف؟',tab:'clean',raw:'',hand:1});
  if(ROLE==='fore'){if(!hasiDone('in'))it.push({late:true,k:-1e9,name:'📥 استلام الحاسي: فاضية ولا مليانة؟',raw:'',hasi:'in'});if(inW&&!hasiDone('out'))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم الحاسي: فاضية ولا مليانة؟',raw:'',hasi:'out'})}
  if(ROLE==='op'&&inW&&!(D.lastShiftEnd&&D.lastShiftEnd.at>=cu.from))it.push({late:lateW,k:-1e9+1,name:'📋 إنتاج آخر الوردية والتسليم',raw:'',opEnd:1});
+ if(ROLE==='op'&&isHolder()){const OH=D.opHand||{},oi=OH['استلام وردية'],oo=OH['تسليم وردية'];if(!(oi&&sameShift(oi)))it.push({late:true,k:-1e9,name:'📥 استلام الوردية من اللي قبلك',raw:'',opHand:1});
+  else if(inW&&D.lastShiftEnd&&D.lastShiftEnd.at>=cu.from&&!(oo&&sameShift(oo)))it.push({late:lateW,k:-1e9+2,name:'📤 سلّم الوردية',raw:'',opHand:1})}
+ /* الريس: المكان اللي فيه فحص ومتابعة عمال بنفس الاسم (زي الرباص) = متابعة واحدة */
+ {const nz=x=>String(x||'').replace(/^ال/,'').trim(),CK=it.filter(x=>x.typ==='check'),CR=it.filter(x=>x.typ==='crew');
+  CK.forEach(a=>{const b=CR.find(y=>nz(y.name)===nz(a.name));if(!b)return;const m={t:a.t,late:a.late||b.late,sec:Math.min(a.sec,b.sec),k:Math.min(a.k,b.k),name:a.name,raw:a.sec<=b.sec?a.raw:b.raw,typ:'spot',merged:{ck:a.t,cr:b.t}};
+   it.splice(it.indexOf(a),1,m);it.splice(it.indexOf(b),1)})}
  if(['op','asst','elec','fore'].includes(ROLE)&&pwStopInfo(D.state||{}).active){const me=pwSlots(D.state||{}).find(x=>x.k===ROLE);if(me){const ms=me.due-NOW();it.push({late:ms<0,sec:ms<0?-2e6:Math.round(ms/1000),k:Math.round(ms/1000)-1e8,name:'🔌 تابع قياس الكهرباء (كل '+(D.pwRecheck||10)+' د)',raw:(ms<0?'+':'')+mmss(ms),pw:1})}}
  (D.orders||[]).forEach(o=>it.push({late:true,sec:o.urgent?-3e6:-1.5e6,name:'📌 '+(o.urgent?'طلب عاجل':'طلب')+' من المدير: '+o.text,raw:'',order:o}));
  taskItems().forEach(x=>it.push(x));
@@ -1247,21 +1270,36 @@ function todo(){const b=$('#todo');if(!b)return;const it=[];
  /* الفاصل بين المهام: لو حاجتين ميعادهم قريب، التانية دورها بعد الفاصل */
  const G=Math.max(0,((D.taskGap||{})[ROLE]!=null?(D.taskGap||{})[ROLE]:5))*60;let tt=-Infinity;it.forEach(x=>{x.slot=Math.max(SK(x),tt+G);tt=x.slot});
  /* بيظهر بس اللي عليه دلوقتي (المتأخر واللي جه ميعاده)، وتحته «اللي بعده» — واللي يخلصه يختفي */
- const due=it.filter(x=>x.late||x.slot<=60),nx=it.find(x=>!(x.late||x.slot<=60)),top=due.slice(0,8);
- b.innerHTML=`<div class="card" style="border:2px solid ${top.length?'#c62828':'#2e7d32'};padding:10px">${top.length?top.map((x,i)=>`<button type="button" class="todo ${x.order&&x.order.urgent||x.late?'late':'soon'}" data-td="${i}"><b>${i+1}. ${esc(x.name)}</b><span>${x.order?(x.order.mine&&x.order.mine.got?'استلمته':'جديد'):x.late?(x.raw?'متأخر '+esc(x.raw.replace('+','')):'دلوقتي'):'دلوقتي'}</span></button>`).join('')+(due.length>8?`<p class="note" style="margin:6px 0 0">و${due.length-8} كمان بعدهم.</p>`:''):'<div style="text-align:center;color:var(--g2);font-weight:700;padding:4px">✅ مفيش حاجة عليك دلوقتي</div>'}${nx?`<div class="todonext">⏭ اللي بعده: <b>${esc(nx.name)}</b> — بعد ${mmss(nx.slot*1000)}</div>`:''}</div>`;
- b.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>todoAct(top[+x.dataset.td]))}
+ const due=it.filter(x=>x.late||x.slot<=60),nx=it.find(x=>!(x.late||x.slot<=60)),top=window.__tdAll?due:due.slice(0,3);window.__TD=it;
+ {const hb=document.querySelector('[data-tb2="home"] .bdg');if(hb){hb.hidden=!due.length;hb.textContent=due.length}}
+ b.innerHTML=`<div class="card" style="border:2px solid ${top.length?'#c62828':'#2e7d32'};padding:10px">${top.length?top.map((x,i)=>`<button type="button" class="todo ${x.order&&x.order.urgent||x.late?'late':'soon'}" data-td="${i}"><b>${i+1}. ${tdLbl(x)}</b><span>${x.order?(x.order.mine&&x.order.mine.got?'استلمته':'جديد'):x.late?(x.raw?'متأخر '+esc(x.raw.replace('+','')):'دلوقتي'):'دلوقتي'}</span></button>`).join('')+(due.length>3?`<button type="button" class="tdmore" id="tdmore">${window.__tdAll?'▲ اعرض أول 3 بس':'▼ اعرض الكل ('+due.length+')'}</button>`:''):'<div style="text-align:center;color:var(--g2);font-weight:700;padding:4px">✅ مفيش حاجة عليك دلوقتي</div>'}${nx?`<div class="todonext">⏭ اللي بعده: <b>${esc(nx.name)}</b> — بعد ${mmss(nx.slot*1000)}</div>`:''}</div>`;
+ b.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>todoAct(top[+x.dataset.td]));if($('#tdmore'))$('#tdmore').onclick=()=>{window.__tdAll=!window.__tdAll;todo()};
+ const A=$('#tdall');if(A){const G=TDT.map(g=>[g,it.filter(x=>tdTyp(x)===g[0])]).filter(g=>g[1].length);
+  A.innerHTML=G.length?G.map(([g,L])=>`<div class="tdg"><h3>${g[1]} ${g[2]} <i style="background:${g[3]}">${L.length}</i></h3>${L.map(x=>`<button type="button" class="todo ${x.late?'late':x.slot<=60?'soon':'ok'}" data-ta="${it.indexOf(x)}"><b>${esc(x.name.replace(/^[^\s\w\u0600-\u06FF]+\s*/,''))}${x.typ==='spot'?' <small>(الأرز + العمال)</small>':''}</b><span>${x.late?(x.raw?'متأخر '+esc(String(x.raw).replace('+','')):'دلوقتي'):x.slot<=60?'دلوقتي':'بعد '+mmss(x.slot*1000)}</span></button>`).join('')}</div>`).join(''):'<div class="card" style="text-align:center">✅ مفيش مواعيد دلوقتي</div>';
+  A.querySelectorAll('[data-ta]').forEach(x=>x.onclick=()=>todoAct(it[+x.dataset.ta]))}}
+/* نوع كل بند: أيقونة واسم ولون ثابتين عشان الأسماء المتشابهة ما تتلخبطش */
+const TDT=[['shift','🔁','الوردية','#00695c'],['order','📌','طلبات ومهام المدير','#6a1b9a'],['spot','📍','متابعة الأماكن','#4e342e'],['check','🔎','فحص','#1565c0'],['crew','👷','العمال','#6a1b9a'],['clean','🧽','النظافة','#00838f'],['volt','🔌','الجهد','#283593'],['er','⚡','نقاط الكهرباء','#1565c0'],['pm','🛠','الصيانة','#455a64'],['other','•','تانية','#78909c']];
+function tdTyp(x){return x.typ||(x.order||x.task?'order':x.pw?'volt':(x.tools||x.hand||x.hasi||x.meter||x.opEnd||x.opHand)?'shift':'other')}
+function tdLbl(x){const k=tdTyp(x);if(!x.typ)return esc(x.name);const g=TDT.find(t=>t[0]===k);return `<span class="tt">${g[1]} ${g[2]}</span>${esc(x.name)}`}
 /* لما يدوس على المهمة: يسجلها من شاشة صغيرة على طول */
-function todoAct(o){if(!o)return;if(o.meter)return OPA.meter();if(o.hasi)return hasiAsk(o.hasi);if(o.opEnd)return OPA.end();
+function todoAct(o){if(!o)return;if(o.merged)return spotDo(o);if(o.opHand)return showEl($('#ophand'));if(o.meter)return OPA.meter();if(o.hasi)return hasiAsk(o.hasi);if(o.opEnd)return OPA.end();
  if(o.order){const R=o.order;modal((R.urgent?'📌 طلب عاجل':'📌 طلب')+' من المدير',`<div class="wide" style="font-size:18px;line-height:1.7"><b>${esc(R.text)}</b><p class="note">اتبعت ${hm(R.at)} — من ${ago(R.at)}</p></div>${txt('orn','ملاحظة (اختياري)','',1)}<div class="wide btns"><button type="button" class="btn ghost" id="org" ${R.mine&&R.mine.got?'disabled':''}>👍 استلمت</button><button type="button" class="btn" id="ord">✅ اتنفذ</button></div>`,()=>{},'قفل');
   $('#org').onclick=()=>{pushEvent({type:'استلام أمر',effect:R.id,mach:R.text.slice(0,60),note:v('#orn')});R.mine=Object.assign({},R.mine,{got:NOW()});$('#modal').innerHTML='';todo()};
   $('#ord').onclick=()=>{pushEvent({type:'تنفيذ أمر',effect:R.id,mach:R.text.slice(0,60),note:v('#orn')});D.orders=(D.orders||[]).filter(x=>x.id!==R.id);$('#modal').innerHTML='';todo()};return}
  if(o.task){const T=o.task;modal('📋 '+T.name,`<div class="wide btns"><button type="button" class="big" data-tk="✅ اتعمل">✅ اتعمل</button><button type="button" class="big" data-tk="⚠ فيه مشكلة" style="background:#e65100">⚠ فيه مشكلة</button></div>${txt('tkn','ملاحظة (اختياري)','',1)}`,()=>{},'قفل');
   document.querySelectorAll('[data-tk]').forEach(x=>x.onclick=()=>{pushEvent({type:'مهمة',mach:T.name,cause:x.dataset.tk,note:v('#tkn')});(D.lastTasks=D.lastTasks||{})[T.name]={at:NOW(),by:NAME,level:x.dataset.tk};$('#modal').innerHTML='';todo()});return}
- if(o.pw||o.tools||o.hand){const el=o.pw?$('#pwbox'):o.tools?$('#tools'):$('#hand');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)}return}
+ if(o.pw||o.tools||o.hand){const el=o.pw?$('#pwbox'):o.tools?$('#tools'):(/تسليم/.test(o.name)?$('#hand_out'):$('#hand_in'))||$('#hand');showEl(el);return}
  const t=o.t;if(!t)return;const B=[...t.querySelectorAll('button')].filter(x=>!x.disabled&&x.offsetParent!==undefined);
  if(!B.length){const d=t.closest('details');if(d)d.open=true;t.scrollIntoView({behavior:'smooth',block:'center'});return}
  modal(o.name,`<div class="wide" style="display:grid;gap:8px">${B.map((x,i)=>`<button type="button" class="big" data-tb="${i}" style="${getComputedStyle(x).backgroundColor?'background:'+getComputedStyle(x).backgroundColor+';color:'+getComputedStyle(x).color:''}">${x.innerHTML}</button>`).join('')}</div>`,()=>{},'قفل');
  document.querySelectorAll('[data-tb]').forEach(x=>x.onclick=()=>{const orig=B[+x.dataset.tb];$('#modal').innerHTML='';setTimeout(()=>{orig.click();setTimeout(todo,400)},60)})}
+/* متابعة مكان واحد (الريس): الفحص والعمال في شاشة واحدة، وحفظ واحد بيسجل الاتنين */
+function spotDo(o){const c=D.checks[+o.merged.ck.dataset.i],cr=RCFG.crew.list()[+o.merged.cr.dataset.c];if(!c||!cr)return;const L=levels(c.name),CL=RCFG.crew.levels;PHOTO=null;
+ modal('📍 '+esc(c.name)+' — متابعة واحدة',`<p class="note wide" style="margin:0">شوف الأرز والعمال في نفس المشوار، وسجّل الاتنين مرة واحدة.</p>`+chips('mk','🔎 '+esc(c.name)+': الأرز',L,L[0])+chips('mc','👷 العمال في المكان',CL,CL[0])+txt('n','ملاحظة (لازم لو فيه مشكلة)','',1)+photoField(false),()=>{
+  const lk=v('#mk'),lc=v('#mc'),jk=L.indexOf(lk),jc=CL.indexOf(lc);if(jk<0||jc<0)return 'اختار حالة الأرز وحالة العمال';
+  if((jk===L.length-1||jc===CL.length-1)&&!v('#n'))return 'اكتب إيه اللي حصل وعملت إيه';
+  if(needPhoto(c.name,jk)&&!PHOTO)return 'صوّر النقطة الأول — التصوير هنا إجباري';
+  saveCheck(c,lk,jk?v('#n'):'');roundSave('crew',cr,lc,'',jc?v('#n'):'');setTimeout(todo,300)},'تسجيل');wirePhoto()}
 /* المهام الإضافية اللي المدير بيحطها: كل كام دقيقة، أو مواعيد ثابتة */
 function taskItems(T0){const out=[],T=T0||D.tasks||[],L=D.lastTasks||{},cu=D.cur||{},now=NOW(),s=D.state||{};
  T.forEach(t=>{if(t.on===false)return;if(t.prod&&s.line!=='ينتج')return;const last=(L[t.name]||{}).at||0;let due=null;
