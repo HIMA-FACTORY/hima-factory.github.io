@@ -249,6 +249,10 @@ function ecfg(c){if(!c)c={};const w={};Object.keys(EVAL_DEF.w).forEach(r=>{w[r]=
 function grade(x,c){const g=c.grades;return x>=g[0]?'ممتاز':x>=g[1]?'جيد جداً':x>=g[2]?'مقبول':'ضعيف'}
 function topWho(s,roles){let b='',n=0;Object.entries(s.who||{}).forEach(([k,c])=>{const[r,nm]=k.split('|');if(roles.includes(r)&&c>n){n=c;b=nm}});return b}
 function shiftItems(s,c,checks){
+ /* عدد المرات المطلوبة من كل بند في الوردية — حسب «⏱ أوقات المتابعة» لو البند ليه إعداد، وإلا بالطريقة القديمة */
+ const tq=(kind,k,mins)=>{const sp=(c.timing||{})[kind+'|'+k.name];if(!sp||!sp.m)return Math.floor(mins/k.every);if(sp.sh&&sp.sh!=='both'&&s.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return 0;if(sp.m==='once')return 1;
+  if(sp.m==='times'){if(!(s.ws&&s.we))return (sp.times||[]).length;let n=0;for(let d=-1;d<=1;d++)(sp.times||[]).forEach(h=>{const[a,b]=String(h).split(':').map(Number);if(isNaN(a))return;const x=new Date(s.ws);x.setDate(x.getDate()+d);x.setHours(a,b||0,0,0);const t=x.getTime();if(t>=s.ws&&t<s.we)n++});return n}
+  const ev=Math.max(1,+sp.n||1)*({min:1,hour:60,day:1440}[sp.u]||1);return Math.floor((sp.prod||sp.base==='prod'?s.runMin:s.hours*60)/ev)};
  const T=c.targets,Pn=c.pen,ext=new Set(c.external),lo=losses([s]);
  const isExt=x=>ext.has(String(x.cause).replace(/^(بدون إنتاج|مقفول) — /,''));
  const extMin=sum(lo.filter(isExt),x=>x.min),adj=s.hours*60-extMin;
@@ -256,7 +260,7 @@ function shiftItems(s,c,checks){
  const b1=st.length?Math.min(1,T.startup/Math.max(1,sum(st,x=>x.min)/st.length)):null,b2=ctrl.length?Math.min(1,T.back/Math.max(1,sum(ctrl,x=>x.min)/ctrl.length)):null;
  const selfD=s.defects.filter(x=>x.by!=='المدير').length,mgrD=s.defects.filter(x=>x.by==='المدير').length;
  const w=s.checks.filter(x=>/⚠/.test(x.level)).length,bd=s.checks.filter(x=>/❌/.test(x.level)).length;
- const comp=sd=>{if(s.absent&&s.absent[{التشغيل:'op',العمال:'fore',الكهربائي:'elec',المساعد:'asst'}[sd]])return null;let req=0,done=0;(checks||[]).forEach(k=>{if(!(k.who&&k.who.length?k.who:['op','fore']).includes({التشغيل:'op',العمال:'fore',الكهربائي:'elec',المساعد:'asst'}[sd]))return;const r=Math.floor(s.runMin/k.every);req+=r;done+=Math.min(r,s.checks.filter(x=>x.side===sd&&x.point===k.name).length)});return req?done/req:null};
+ const comp=sd=>{if(s.absent&&s.absent[{التشغيل:'op',العمال:'fore',الكهربائي:'elec',المساعد:'asst'}[sd]])return null;let req=0,done=0;(checks||[]).forEach(k=>{if(!(k.who&&k.who.length?k.who:['op','fore']).includes({التشغيل:'op',العمال:'fore',الكهربائي:'elec',المساعد:'asst'}[sd]))return;const r=tq('check',k,s.runMin);req+=r;done+=Math.min(r,s.checks.filter(x=>x.side===sd&&x.point===k.name).length)});return req?done/req:null};
  const faults=s.stops.filter(x=>/عطل/.test(x.cause));
  const crewMin=sum(lo.filter(x=>/العمال/.test(x.cause)&&/بادي/.test(x.cause)),x=>x.min);
  const fb=s.checks.filter(x=>x.side==='العمال'&&!/✅/.test(x.level));
@@ -278,10 +282,10 @@ function shiftItems(s,c,checks){
   cleaning:!s.cleanDue?null:(s.clean||[]).some(x=>/^تم/.test(x.st))?1:s.ended?0:null,
   handover:s.handover==='فاضية'?0:(s.paddySt||[]).some(x=>/مليانة/.test(x.st))?1:null,
   report:fb.length?fb.filter(x=>x.note).length/fb.length:1,powerWatch,
-  crewComp:(()=>{const C=(c.crew||[]);if(!C.length||!(s.hours>0))return null;let req=0,done=0;C.forEach(k=>{const r=Math.max(1,Math.floor(s.hours*60/k.every));req+=r;done+=Math.min(r,(s.crewR||[]).filter(x=>x.sec===k.name).length)});return done/req})(),
+  crewComp:(()=>{const C=(c.crew||[]);if(!C.length||!(s.hours>0))return null;let req=0,done=0;C.forEach(k=>{const r0=tq('crew',k,s.hours*60);if(!r0&&(c.timing||{})['crew|'+k.name])return;const r=Math.max(1,r0);req+=r;done+=Math.min(r,(s.crewR||[]).filter(x=>x.sec===k.name).length)});return done/req})(),
   plantClean:(()=>{const P=[];const out=s.cleanOut,nx=s.nextIn;
    if(nx)P.push(/نضيف/.test(nx.st)&&!/مش/.test(nx.st)?1:0);else if(out)P.push(/مش/.test(out.st)?0:1);else if(s.ended)P.push(0);
-   const SP=(c.spots||[]);if(SP.length&&s.hours>0){let req=0,done=0;SP.forEach(k=>{const r=Math.max(1,Math.floor(s.hours*60/k.every));req+=r;done+=Math.min(r,(s.spotR||[]).filter(x=>x.spot===k.name).length)});P.push(done/req)}
+   const SP=(c.spots||[]);if(SP.length&&s.hours>0){let req=0,done=0;SP.forEach(k=>{const r0=tq('spots',k,s.hours*60);if(!r0&&(c.timing||{})['spots|'+k.name])return;const r=Math.max(1,r0);req+=r;done+=Math.min(r,(s.spotR||[]).filter(x=>x.spot===k.name).length)});P.push(done/req)}
    const bad=(s.spotR||[]).filter(x=>/❌/.test(x.level)).length;if((s.spotR||[]).length)P.push(Math.max(0,1-bad*.25));
    return P.length?P.reduce((a,b)=>a+b,0)/P.length:null})()
  }}
@@ -570,9 +574,31 @@ const SROLE={التشغيل:'op',العمال:'fore',الكهربائي:'elec',�
 const whoEff=c=>{const A=(D&&D.absent)||{},SB=(D&&D.subs)||{},o=[];(c.who&&c.who.length?c.who:['op','fore']).forEach(r=>{const x=A[r]?SB[r]:r;if(x&&!A[x]&&o.indexOf(x)<0)o.push(x)});return o};
 const ckFor=(c,sd)=>whoEff(c).includes(SROLE[sd]);
 const subFor=(c,sd)=>{const me=SROLE[sd],w=c.who&&c.who.length?c.who:['op','fore'];if(w.includes(me))return '';return w.find(r=>((D&&D.absent)||{})[r]&&((D&&D.subs)||{})[r]===me)||''};
+/* ---------- ⏱ أوقات المتابعة: توقيت كل بند من الإدارة (كل مدة / أوقات محددة / مرة في الوردية، ويظهر في أنهي وردية) ----------
+   من غير إعداد للبند = بيمشي بالطريقة القديمة بالظبط */
+const TU={min:6e4,hour:36e5,day:864e5};
+function tSpec(kind,name){const x=(D.timing||{})[kind+'|'+name];return x&&x.m?x:null}
+function tDue(sp,lastAt,defBase){const c=D.cur||{},now=NOW(),st=D.state||{};lastAt=+lastAt||0;
+ if(sp.sh&&sp.sh!=='both'&&c.shift&&c.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return{off:1};
+ if(sp.prod&&st.line!=='ينتج')return{idle:1};
+ if(sp.m==='times'){const d0=new Date(c.from||now),S=[];for(let k=-1;k<=1;k++)(sp.times||[]).forEach(h=>{const[a,b]=String(h).split(':').map(Number);if(isNaN(a))return;const x=new Date(d0);x.setDate(x.getDate()+k);x.setHours(a,b||0,0,0);const ms=x.getTime();if(ms>=(c.from||-Infinity)&&ms<=(c.to||Infinity))S.push(ms)});S.sort((a,b)=>a-b);
+  const passed=S.filter(x=>x<=now).pop(),next=S.find(x=>x>now),due=passed&&lastAt<passed?passed:next;if(!due)return{none:1};const prev=S.filter(x=>x<due).pop()||c.from||due-36e5;return{due,ev:Math.max(6e4,due-prev)}}
+ if(sp.m==='once'){if(c.from&&lastAt>=c.from-EARLY())return{done:1};const a=c.from||now,b=c.to||now+8*36e5;return sp.once==='start'?{due:a+15*6e4,ev:15*6e4}:sp.once==='end'?{due:b-30*6e4,ev:Math.max(6e4,b-30*6e4-a)}:{due:b-5*6e4,ev:Math.max(6e4,b-a)}}
+ const n=Math.max(1,+sp.n||1),ev=n*(TU[sp.u]||6e4);
+ if(sp.base==='clock'&&sp.at){const[a,b]=String(sp.at).split(':').map(Number);const days=sp.u==='day'?n:1;let ms;
+  if(lastAt){const x=new Date(lastAt);x.setHours(a||0,b||0,0,0);ms=x.getTime();if(ms<=lastAt)ms+=864e5;ms+=(days-1)*864e5}else{const x=new Date(now);x.setHours(a||0,b||0,0,0);ms=x.getTime()}
+  return{due:ms,ev:days*864e5}}
+ const base=sp.base==='shift'?Math.max(c.from&&lastAt>=c.from?lastAt:0,c.from||0):sp.base==='prod'?Math.max(lastAt,st.line==='ينتج'&&st.since?st.since:0):(lastAt||defBase||c.from||now);
+ return{due:base+ev,ev}}
+const tWhy=r=>r.off?'مش في الوردية دي':r.none?'مفيش ميعاد تاني في الوردية دي':r.done?'✓ اتعمل — مفيش تاني في الوردية دي':r.idle?'المصنع مش بينتج':'';
+/* المتابعات الدورية (العمال/النظافة/الصيانة/الكهربائي): ميعاد واحد بيستخدمه العامل والمدير */
+function roundDue(k,c){const C=RCFG[k],L=C.last()[c.name],sp=tSpec(k,c.name);
+ if(sp)return tDue(sp,L?L.at:0,C.free?((C.since&&C.since())||0):(D.crewBase||0));
+ const mine=L&&(C.free||sameShift(L)),base=C.free?(L?L.at:((C.since&&C.since())||NOW())):Math.max(mine?L.at:0,D.crewBase||0);return{due:base+c.every*60000,ev:c.every*60000}}
 function checkState(side,c,st){
  // كل نقطة ليها ميعاد مختلف: النقطة رقم i بتبدأ بعد بداية الإنتاج بـ i × الفاصل، فمايجوش كلهم مع بعض
  const last=(D.lastChecks||{})[side+'|'+c.name],prod=st&&st.line==='ينتج',i=Math.max(0,(D.checks||[]).findIndex(x=>x.name===c.name)),gap=(D.checkGap??15)*60000;
+ {const sp=tSpec('check',c.name);if(sp){const r=tDue(sp,last?last.at:0,0),ok=!r.off&&!r.idle&&!r.done,rem=ok?Math.round((r.due-NOW())/60000):0;return{last,prod:ok,rem,late:ok&&rem<0,base:ok?r.due-r.ev:0,due:ok?r.due:0,ev:r.ev,why:tWhy(r)}}}
  const E=whoEff(c),ri=Math.max(0,E.indexOf(SROLE[side])),off=E.length>1?ri*c.every*60000/E.length:0;
  const base=Math.max(last?last.at:0,prod&&st.since?st.since+i*gap+off:0);const due=base+c.every*60000,rem=Math.round((due-NOW())/60000);
  return{last,prod,rem,late:prod&&base>0&&rem<0,base,due}}
@@ -610,9 +636,9 @@ function renderRounds(k){const C=RCFG[k],box=$('#r_'+k);if(!box)return;
   <div class="ckbtns"${C.levels.length===2?' style="grid-template-columns:1fr 1fr"':''}>${C.levels.map((l,j)=>`<button type="button" class="ckb ckb${j}" data-cr="${i}" data-l="${j}">${l}</button>`).join('')}</div></div>`).join('');
  box.querySelectorAll('[data-cr]').forEach(b=>b.onclick=()=>roundDo(k,C.list()[+b.dataset.cr],+b.dataset.l));tickRounds(k)}
 function tickRounds(k){const C=RCFG[k],box=$('#r_'+k);if(!box)return;C.list().forEach((c,i)=>{const t=box.querySelector(`.ckt[data-c="${i}"]`);if(!t)return;const L=C.last()[c.name],mine=L&&(C.free||sameShift(L));
- const base=C.free?(L?L.at:((C.since&&C.since())||NOW())):Math.max(mine?L.at:0,D.crewBase||0),left=base+c.every*60000-NOW();
- t.className='ckt '+(left<0?'late':left<=Math.min(600000,c.every*20000)?'soon':'ok');t.querySelector('.ckclock').textContent=(left<0?'+':'')+mmss(left);t.querySelector('.cklbl').textContent=left<0?'متأخر!':C.lbl;
- t.querySelector('.ckbar i').style.width=Math.min(100,Math.max(0,(1-left/(c.every*60000))*100))+'%';t.querySelector('.cklast').textContent=mine?'آخر مرة من '+ago(L.at)+(C.free&&L.by?' · '+L.by:'')+' · '+L.level+(L.note?' — '+L.note:''):C.free?'لسه ما اتعملتش':'لسه ما اتابعتش في الوردية دي'})}
+ const R=roundDue(k,c);if(!R.due){t.className='ckt idle';t.querySelector('.ckclock').textContent='—';t.querySelector('.cklbl').textContent=tWhy(R);t.querySelector('.ckbar i').style.width='0%';return}const left=R.due-NOW();
+ t.className='ckt '+(left<0?'late':left<=Math.min(600000,R.ev/3)?'soon':'ok');t.querySelector('.ckclock').textContent=(left<0?'+':'')+mmss(left);t.querySelector('.cklbl').textContent=left<0?'متأخر!':C.lbl;
+ t.querySelector('.ckbar i').style.width=Math.min(100,Math.max(0,(1-left/R.ev)*100))+'%';t.querySelector('.cklast').textContent=mine?'آخر مرة من '+ago(L.at)+(C.free&&L.by?' · '+L.by:'')+' · '+L.level+(L.note?' — '+L.note:''):C.free?'لسه ما اتعملتش':'لسه ما اتابعتش في الوردية دي'})}
 setInterval(()=>{tickRounds('crew');tickRounds('spots');tickRounds('pm');tickRounds('er')},1000);
 function roundSave(k,c,lv,why,note){const C=RCFG[k],ts=NOW(),cu=D.cur||{};pushEvent({type:C.type,mach:c.name,cause:lv,effect:why||'',note:note||'',ts,photo:PHOTO||undefined});C.last()[c.name]={at:ts,level:lv,by:NAME,note:[why,note].filter(String).join(' — '),day:cu.day,shift:cu.shift};LS.set('init',D);tickRounds(k)}
 function roundDo(k,c,j){const C=RCFG[k],lv=C.levels[j];PHOTO=null;if(j===0){roundSave(k,c,lv);return}
@@ -640,7 +666,7 @@ const VPTS=()=>((D.volt||{}).points||[]).filter(p=>p.roles.includes(VROLE));
 function voltOn(){return !!(VROLE&&VPTS().length)}
 const VRN={op:['المشغل','مسؤول الإنتاج'],elec:['الكهربائي'],fore:['رئيس العمال'],asst:['مساعد المشغل']},VRL={op:'🔧 المشغل',elec:'⚡ الكهربائي',fore:'👷 رئيس العمال',asst:'🧑‍🔧 مشغل 2/3'};
 function vLast(pt,role){const L=D.lastVolt||{};let b=null;(VRN[role]||[]).forEach(n=>{const x=L[n+'|'+pt];if(x&&(!b||x.at>b.at))b=x});return b}
-function vDue(p,role){const last=vLast(p.name,role),i=Math.max(0,p.roles.indexOf(role)),ev=p.every*60000;return last?last.at+ev:((D.cur||{}).from||NOW())+(i+1)*ev/Math.max(1,p.roles.length)}
+function vDue(p,role){{const sp=tSpec('volt',p.name);if(sp){const L=vLast(p.name,role),r=tDue(sp,L?L.at:0,0);return r.due||null}}const last=vLast(p.name,role),i=Math.max(0,p.roles.indexOf(role)),ev=p.every*60000;return last?last.at+ev:((D.cur||{}).from||NOW())+(i+1)*ev/Math.max(1,p.roles.length)}
 const vState=(p,v)=>v===''||v==null||!(p.low&&p.high)?'':+v>p.high?'⬆ عالي':+v<p.low?'⬇ واطي':'✅ طبيعي';
 function voltCard(){return voltOn()?`<div class="card ckcard" style="border-color:#1565c0"><h2>🔌 قراءة الجهد الدورية</h2><div class="cktiles" id="vbox"></div></div>`:''}
 function renderVolt(){const b=$('#vbox');if(!b)return;b.innerHTML=VPTS().map((p,i)=>{const last=vLast(p.name,VROLE),st=last&&vState(p,last.v);
@@ -648,7 +674,7 @@ function renderVolt(){const b=$('#vbox');if(!b)return;b.innerHTML=VPTS().map((p,
  <small class="cklast">${last?'آخر قراءة '+(last.v!==''&&last.v!=null?'<b class="'+(/عالي|واطي/.test(st)?'bad':'good')+'">'+esc(last.v)+' V '+st+'</b>':'بالصورة')+' · من '+ago(last.at):'لسه مفيش قراءات'}</small>
  <div class="ckbtns" style="grid-template-columns:1fr"><button type="button" class="ckb ckb0" data-vg="${i}" style="background:#1565c0;color:#fff">🔌 سجّل القراءة</button></div></div>`}).join('');
  b.querySelectorAll('[data-vg]').forEach(x=>x.onclick=()=>voltModal(VPTS()[+x.dataset.vg]));tickVolt()}
-function tickVolt(){const b=$('#vbox');if(!b)return;VPTS().forEach((p,i)=>{const t=b.querySelector(`[data-vp="${i}"]`);if(!t)return;const ev=p.every*60000,left=vDue(p,VROLE)-NOW();
+function tickVolt(){const b=$('#vbox');if(!b)return;VPTS().forEach((p,i)=>{const t=b.querySelector(`[data-vp="${i}"]`);if(!t)return;const sp=tSpec('volt',p.name),d0=vDue(p,VROLE);if(d0==null){t.className='ckt idle';t.querySelector('.ckclock').textContent='—';t.querySelector('.cklbl').textContent=tWhy(tDue(sp,0,0))||'مش دلوقتي';t.querySelector('.ckbar i').style.width='0%';return}const ev=sp?(tDue(sp,(vLast(p.name,VROLE)||{}).at||0,0).ev||p.every*60000):p.every*60000,left=d0-NOW();
  t.className='ckt '+(left<0?'late':left<=Math.min(600000,ev/3)?'soon':'ok');t.querySelector('.ckclock').textContent=(left<0?'+':'')+mmss(left);
  t.querySelector('.cklbl').textContent=left<0?'متأخر على القراءة!':'باقي على القراءة';t.querySelector('.ckbar i').style.width=Math.min(100,Math.max(0,(1-left/ev)*100))+'%'})}
 setInterval(tickVolt,1000);
@@ -712,11 +738,11 @@ function renderChecks(){
 function tickChecks(){
  const box=$('#chk');if(!box||!D.checks)return;const st=D.state||{},late=[];
  D.checks.forEach((c,i)=>{const t=box.querySelector(`.ckt[data-i="${i}"]`);if(!t)return;const k=checkState(SIDE,c,st);
-  const due=k.due,left=due-NOW(),frac=Math.min(1,Math.max(0,1-left/(c.every*60000)));
+  const due=k.due,left=due-NOW(),frac=Math.min(1,Math.max(0,1-left/(k.ev||c.every*60000)));
   const cls=!k.prod?'idle':left<0?'late':left<=10*60000?'soon':'ok';if(cls==='late')late.push(c.name);
   t.className='ckt '+cls;
   t.querySelector('.ckclock').textContent=!k.prod?'—':(left<0?'+':'')+mmss(left);
-  const CL=/^نظافة/.test(c.name);t.querySelector('.cklbl').textContent=!k.prod?'المصنع مش بينتج':left<0?'متأخر!':CL?'باقي على التنظيف':'باقي على الفحص';
+  const CL=/^نظافة/.test(c.name);t.querySelector('.cklbl').textContent=!k.prod?(k.why||'المصنع مش بينتج'):left<0?'متأخر!':CL?'باقي على التنظيف':'باقي على الفحص';
   t.querySelector('.ckbar i').style.width=(k.prod?frac*100:0)+'%';
   t.querySelector('.ckn').innerHTML=k.last&&sameShift(k.last)?NUM(k.last.n):'';
   t.querySelector('.cklast').textContent=k.last?(CL?'آخر تنظيف من ':'آخر فحص من ')+ago(k.last.at)+' · '+k.last.level:CL?'لسه ما اتنضفتش':'لسه ما اتفحصتش';});
@@ -1358,8 +1384,10 @@ function spotDo(o){const c=D.checks[+o.merged.ck.dataset.i],cr=RCFG.crew.list()[
   saveCheck(c,lk,jk?v('#n'):'');roundSave('crew',cr,lc,'',jc?v('#n'):'');setTimeout(todo,300)},'تسجيل');wirePhoto()}
 /* المهام الإضافية اللي المدير بيحطها: كل كام دقيقة، أو مواعيد ثابتة */
 function taskItems(T0){const out=[],T=T0||D.tasks||[],L=D.lastTasks||{},cu=D.cur||{},now=NOW(),s=D.state||{};
- T.forEach(t=>{if(t.on===false)return;if(t.prod&&s.line!=='ينتج')return;const last=(L[t.name]||{}).at||0;let due=null;
-  if(+t.every>0){due=Math.max(last,cu.from||0)+t.every*60000}
+ T.forEach(t=>{if(t.on===false)return;const last=(L[t.name]||{}).at||0;let due=null;const sp=tSpec('task',t.name);
+  if(sp){const r=tDue(sp,last,cu.from);if(!r.due)return;due=r.due}
+  else if(t.prod&&s.line!=='ينتج')return;
+  else if(+t.every>0){due=Math.max(last,cu.from||0)+t.every*60000}
   else if((t.times||[]).length&&cu.from){const d0=new Date(cu.from),slots=t.times.map(h=>{const[a,b]=String(h).split(':').map(Number);const x=new Date(d0);x.setHours(a||0,b||0,0,0);if(x.getTime()<cu.from)x.setDate(x.getDate()+1);return x.getTime()}).filter(x=>x>=cu.from&&x<=(cu.to||Infinity)).sort((a,b)=>a-b);
    const passed=slots.filter(x=>x<=now).pop(),next=slots.find(x=>x>now);due=passed&&last<passed?passed:next||null}
   if(due==null)return;const ms=due-now;out.push({late:ms<0,sec:Math.round(ms/1000),name:'📋 '+t.name,raw:(ms<0?'+':'')+mmss(ms),task:t})});return out}
@@ -1373,10 +1401,10 @@ function needIssues(){const s=D.state||{},I=[],add=(role,key,t)=>I.push({role,ke
  if((s.line==='واقف'||s.line==='بدون إنتاج')&&s.since&&!planActive()&&s.stopCause!=='آخر الوردية'){const m=Math.round((now-s.since)/60000);if(m>=lim)add('op','stop',`${s.line==='واقف'?'المصنع واقف':'شغال بدون إنتاج'} من ${m} د — ${s.stopCause||''}${s.stopMach?' ('+s.stopMach+')':''}`)}
  (D.checks||[]).forEach(c=>[['التشغيل','op'],['العمال','fore'],['الكهربائي','elec'],['المساعد','asst']].forEach(([sd,r])=>{if(!ckFor(c,sd))return;const k=checkState(sd,c,s);if(k.late)add(r,'ck|'+sd+'|'+c.name,`فحص ${c.name} متأخر ${-k.rem} د`)}));
  if(pwStopInfo(s).active)pwSlots(s).forEach(x=>{if(x.due<now)add(x.k,'pw|'+x.k,`متابعة الجهد (المصنع واقف بسبب الكهرباء) متأخرة ${Math.round((now-x.due)/60000)} د`)});
- (D.crew||[]).forEach(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L);if(Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000<now)add('fore','cr|'+c.name,`متابعة قسم ${c.name} متأخرة`)});
- (D.spots||[]).forEach(c=>{const L=(D.lastSpot||{})[c.name],mine=L&&sameShift(L);if(Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000<now)add('fore','sp|'+c.name,`نظافة ${c.name} متأخرة`)});
- (D.elecR||[]).forEach(c=>{const L=(D.lastElecR||{})[c.name];if((L?L.at:((D.cur||{}).from||now))+c.every*60000<now)add('elec','er|'+c.name,`${c.name} متأخرة`)});
- (D.pm||[]).forEach(c=>{const L=(D.lastPM||{})[c.name];if((L?L.at:(D.pmSince||now))+c.every*60000<now)add(c.role==='fore'?'fore':c.role==='op'?'op':'elec','pm|'+c.name,`صيانة ${c.name} متأخرة`)});
+ (D.crew||[]).forEach(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L),dd=roundDue('crew',c).due;if(dd&&dd<now)add('fore','cr|'+c.name,`متابعة قسم ${c.name} متأخرة`)});
+ (D.spots||[]).forEach(c=>{const L=(D.lastSpot||{})[c.name],mine=L&&sameShift(L),dd=roundDue('spots',c).due;if(dd&&dd<now)add('fore','sp|'+c.name,`نظافة ${c.name} متأخرة`)});
+ (D.elecR||[]).forEach(c=>{const L=(D.lastElecR||{})[c.name],dd=roundDue('er',c).due;if(dd&&dd<now)add('elec','er|'+c.name,`${c.name} متأخرة`)});
+ (D.pm||[]).forEach(c=>{const L=(D.lastPM||{})[c.name],dd=roundDue('pm',c).due;if(dd&&dd<now)add(c.role==='fore'?'fore':c.role==='op'?'op':'elec','pm|'+c.name,`صيانة ${c.name} متأخرة`)});
  return I.filter(x=>!((D&&D.absent)||{})[x.role])}
 const silenced=k=>(LS.get('silence',{})[k]||0)>Date.now();
 function needs(){const b=$('#needs');if(!b||!D)return;const I=needIssues(),act=I.filter(x=>!silenced(x.key)),roles=[...new Set(act.map(x=>x.role))];
@@ -1459,18 +1487,18 @@ function live(s){
   return `<div class="mhead">🔌 قراءة الجهد الدورية <small>(المتأخر بالأحمر — والقراءة برّه الطبيعي بالأحمر)</small></div><div class="mck">${P0.map(p=>`<div class="mckt"><b>${esc(p.name)} <small style="font-weight:400">${p.low&&p.high?p.low+'–'+p.high+' V · ':''}كل ${p.every} د</small></b>${p.roles.map(r=>{const x=vLast(p.name,r),st=x&&vState(p,x.v);return `<div class="mrow" data-due="${vDue(p,r)}"><span class="mside">${VRL[r]||r}</span><span class="mclock">—</span><span class="mlast ${st?(/طبيعي/.test(st)?'good':'bad'):''}">${x?(x.v!==''&&x.v!=null?'<bdi dir="ltr">'+esc(x.v)+' V</bdi> '+st:'📷 صورة')+' · من '+ago(x.at)+(x.by?' · '+esc(x.by):''):'لسه'}</span></div>`}).join('')}</div>`).join('')}</div>`})()}
  </div><div id="esub">${(()=>{const ER=D.elecR||[],W={},w=null;if(!ER.length&&!w)return '';const LE=D.lastElecR||{},lc=l=>!l?'':/❌/.test(l)?'bad':/⚠/.test(l)?'warn':'good';
   const wr=w?(()=>{const lr=w.reads[w.reads.length-1];return `<div class="mrow" data-due="${(lr?lr.at:w.from)+(W.every||10)*60000}"><span class="mside">⚡ بعد ${esc(w.why)}</span><span class="mclock">—</span><span class="mlast ${lr?(/طبيعي/.test(lr.level)?'good':'bad'):''}">${lr?esc(lr.level)+(lr.v?' <bdi dir="ltr">'+esc(lr.v)+' V</bdi>':'')+' · من '+ago(lr.at)+' · '+w.reads.length+' قراءة':'لسه محدش قرا — من '+ago(w.from)}</span></div>`})():'';
-  const rr=ER.map(c=>{const L=LE[c.name],due=(L?L.at:((D.cur||{}).from||NOW()))+c.every*60000;return `<div class="mrow" data-due="${due}"><span class="mside">${esc(c.name)}</span><span class="mclock">—</span><span class="mlast ${lc(L&&L.level)}">${L?esc(L.level)+' · من '+ago(L.at)+(L.by?' · '+esc(L.by):''):'لسه'}</span></div>`}).join('');
+  const rr=ER.map(c=>{const L=LE[c.name],due=roundDue('er',c).due||(NOW()+864e5);return `<div class="mrow" data-due="${due}"><span class="mside">${esc(c.name)}</span><span class="mclock">—</span><span class="mlast ${lc(L&&L.level)}">${L?esc(L.level)+' · من '+ago(L.at)+(L.by?' · '+esc(L.by):''):'لسه'}</span></div>`}).join('');
   return `<div class="mhead">⚡ نقاط الكهربائي الحرجة</div><div class="mck"><div class="mckt" style="grid-column:1/-1"><b>الكهربائي</b>${wr}${rr}</div></div>`})()}
  </div></section><section data-lv="todo">${mTodoHtml()}</section><section data-lv="act">${msgsHtml()}${ordersHtml()}<div class="card" style="margin-top:8px">${feedHtml(0)}</div></section><section data-lv="prod">${prodMasterHtml()}</section><section data-lv="parts">${partsLiveHtml()}</section><section data-lv="crew"><div class="mtiles">
   ${pad?`<div class="mtile"><small>🌾 البادي ${sameShift(pad)?NUM(pad.n):''}</small><b class="${/مليانة/.test(pad.st)?'good':/إهمال/.test(pad.st)?'bad':/فاضية/.test(pad.st)?'warn':''}">${esc(pad.st)}</b><small>${esc(pad.by||'')} · من ${ago(pad.at)}</small></div>`:''}
   ${I&&I.due?`<div class="mtile"><small>🧹 تنظيف الحاسي (${esc(I.cur.shift||'')})</small>${I.done?`<b class="${/^تم/.test(I.done.st)?'good':'bad'}">${/^تم/.test(I.done.st)?'✅ اتنضفت':'⚠ ما اتنضفتش'}</b><small>${esc(I.done.by||'')} · ${hm(I.done.at)}</small>`:'<b class="warn">لسه</b>'}</div>`:''}
-  ${(D.crew||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>👷 أقسام العمال (آخر متابعة لرئيس العمال)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.crew.map(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L),due=Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000,late=NOW()>due;
+  ${(D.crew||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>👷 أقسام العمال (آخر متابعة لرئيس العمال)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.crew.map(c=>{const L=(D.lastCrew||{})[c.name],mine=L&&sameShift(L),due=roundDue('crew',c).due||(NOW()+864e5),late=NOW()>due;
    return `<span class="pill" style="background:${late?'#fdecea':mine&&/❌/.test(L.level)?'#fdecea':mine&&/⚠/.test(L.level)?'#fff8e1':'#e9f2ec'};color:${late||mine&&/❌/.test(L.level)?'#c62828':'#1b241f'};border-radius:999px;padding:3px 10px;font-size:12.5px">${mine?L.level.split(' ')[0]:'⏳'} ${esc(c.name)} ${mine?'· '+ago(L.at):''}${late?' · متأخر':''}</span>`}).join('')}</div></div>`:''}
   ${(()=>{const H=D.opHand||{},f=(t,l)=>{const x=H[t];return x&&sameShift(x)?`<span class="pill" style="background:${/مختلف/.test(x.level)?'#fdecea':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${/مختلف/.test(x.level)?'❌':'✅'} ${l}: ${esc(x.level)}${x.note?' ('+esc(x.note)+')':''}${x.by?' · '+esc(x.by):''}</span>`:`<span class="pill" style="background:#f2f2ef;border-radius:999px;padding:3px 10px;font-size:12.5px">⏳ ${l}: لسه</span>`};return `<div class="mtile" style="grid-column:1/-1"><small>🔁 تسليم الوردية (المشغل)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${f('استلام وردية','الاستلام')+f('تسليم وردية','التسليم')}</div></div>`})()}
   ${(D.tools||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>🧰 عدة المصنع (مشغل 2/3)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${(()=>{const H=D.toolsHand||{},f=(t,l)=>{const x=H[t];return x&&sameShift(x)?`<span class="pill" style="background:${/نقص|عطل/.test(x.level)?'#fdecea':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${/نقص|عطل/.test(x.level)?'❌':'✅'} ${l}: ${esc(x.level)}${x.note?' ('+esc(x.note)+')':''}${x.by?' · '+esc(x.by):''}</span>`:`<span class="pill" style="background:#f2f2ef;border-radius:999px;padding:3px 10px;font-size:12.5px">⏳ ${l}: لسه</span>`};return f('عدة استلام','الاستلام')+f('عدة تسليم','التسليم')})()}</div></div>`:''}
-  ${(D.pm||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>🛠 الصيانة الوقائية</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.pm.map(c=>{const L=(D.lastPM||{})[c.name],due=(L?L.at:(D.pmSince||NOW()))+c.every*60000,left=due-NOW(),late=left<0;return `<span class="pill" style="background:${late?'#fdecea':left<c.every*60000*.15?'#fff8e1':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${late?'🔴':'🟢'} ${esc(c.name)} · ${late?'متأخرة '+mmss(left):'باقي '+mmss(left)}</span>`}).join('')}</div></div>`:''}
+  ${(D.pm||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>🛠 الصيانة الوقائية</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${D.pm.map(c=>{const L=(D.lastPM||{})[c.name],due=roundDue('pm',c).due||(NOW()+864e5),left=due-NOW(),late=left<0;return `<span class="pill" style="background:${late?'#fdecea':left<c.every*60000*.15?'#fff8e1':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${late?'🔴':'🟢'} ${esc(c.name)} · ${late?'متأخرة '+mmss(left):'باقي '+mmss(left)}</span>`}).join('')}</div></div>`:''}
   ${(D.spots||[]).length?`<div class="mtile" style="grid-column:1/-1"><small>🧹 نظافة المصنع</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${(()=>{const H=D.cleanHand||{},f=(t,l)=>{const x=H[t];return x&&sameShift(x)?`<span class="pill" style="background:${/مش/.test(x.level)?'#fdecea':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${/مش/.test(x.level)?'❌':'✅'} ${l}: ${esc(x.level)}${x.note?' ('+esc(x.note)+')':''}</span>`:`<span class="pill" style="background:#f2f2ef;border-radius:999px;padding:3px 10px;font-size:12.5px">⏳ ${l}: لسه</span>`};return f('نظافة استلام','الاستلام')+f('نظافة تسليم','التسليم')})()}
-   ${D.spots.map(c=>{const L=(D.lastSpot||{})[c.name],mine=L&&sameShift(L),late=NOW()>Math.max(mine?L.at:0,D.crewBase||0)+c.every*60000;return `<span class="pill" style="background:${late||mine&&/❌/.test(L.level)?'#fdecea':mine&&/⚠/.test(L.level)?'#fff8e1':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${mine?L.level.split(' ')[0]:'⏳'} ${esc(c.name)} ${mine?'· '+ago(L.at):''}${late?' · متأخر':''}</span>`}).join('')}</div></div>`:''}
+   ${D.spots.map(c=>{const L=(D.lastSpot||{})[c.name],mine=L&&sameShift(L),dd=roundDue('spots',c).due,late=!!dd&&NOW()>dd;return `<span class="pill" style="background:${late||mine&&/❌/.test(L.level)?'#fdecea':mine&&/⚠/.test(L.level)?'#fff8e1':'#e9f2ec'};border-radius:999px;padding:3px 10px;font-size:12.5px">${mine?L.level.split(' ')[0]:'⏳'} ${esc(c.name)} ${mine?'· '+ago(L.at):''}${late?' · متأخر':''}</span>`}).join('')}</div></div>`:''}
 
   <div class="mtile"><small>🔄 آخر تحديث</small><b>${hm(s.at||NOW())}</b><small>بيتحدث لوحده</small></div>
  </div></section></div>`;
@@ -1560,12 +1588,12 @@ function ctrlModal(){const C=D.ctrl||{},AR=D.arriveRoles||[],TG=D.taskGap||{};
 const TDR=[['op','🔧 المشغل','التشغيل'],['asst','🧑‍🔧 مشغل 2/3','المساعد'],['elec','⚡ الكهربائي','الكهربائي'],['fore','👷 رئيس العمال','العمال']];
 function roleItems(r){const s=D.state||{},now=NOW(),out=[],SD=(TDR.find(x=>x[0]===r)||[])[2],cu=D.cur||{},ppl=(D.people||{})[r]||[];
  (D.checks||[]).forEach(c=>{if(!ckFor(c,SD))return;const k=checkState(SD,c,s);out.push({kind:'ck',name:'🔎 فحص '+c.name,due:k.prod&&k.base?k.due:null,late:k.late,last:k.last,c,sub:subFor(c,SD)})});
- ((D.volt||{}).points||[]).forEach(p=>{if(!(p.roles||[]).includes(r))return;const d=vDue(p,r);out.push({kind:'v',name:'🔌 قراءة '+p.name,due:d,late:d<now,last:vLast(p.name,r)})});
+ ((D.volt||{}).points||[]).forEach(p=>{if(!(p.roles||[]).includes(r))return;const d=vDue(p,r);if(d==null)return;out.push({kind:'v',name:'🔌 قراءة '+p.name,due:d,late:d<now,last:vLast(p.name,r)})});
  (D.tasks||[]).forEach(t=>{if(!(t.who||[]).includes(r))return;if(t.on===false){out.push({kind:'t',name:'📋 '+t.name,off:1,t});return}const x=taskItems([t])[0];out.push({kind:'t',name:'📋 '+t.name,due:x?now+x.sec*1000:null,late:x&&x.late,last:(D.lastTasks||{})[t.name],t})});
  (D.orders||[]).forEach(o=>{const T=o.to==='all'?['all']:o.to.split(',').map(x=>x.trim());if(!(T.includes('all')||T.includes('r:'+r)||T.some(x=>/^n:/.test(x)&&ppl.includes(x.slice(2)))))return;if(Object.values(o.st||{}).some(x=>x.done))return;out.push({kind:'o',name:'📌 '+o.text,late:true,o})});
- if(r==='elec'){(D.elecR||[]).forEach(c=>{const L=(D.lastElecR||{})[c.name],due=(L?L.at:(cu.from||now))+c.every*60000;out.push({kind:'er',name:'⚡ '+c.name,due,late:due<now,last:L})});const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))out.push({kind:'x',name:'🔢 قراءة عداد الكهرباء',late:true})}
- if(r==='fore'){(D.crew||[]).forEach(c=>{const L=(D.lastCrew||{})[c.name],due=(L?L.at:(D.crewBase||cu.from||now))+c.every*60000;out.push({kind:'cr',name:'👷 قسم '+c.name,due,late:due<now,last:L})});(D.spots||[]).forEach(c=>{const L=(D.lastSpot||{})[c.name],due=(L?L.at:(cu.from||now))+c.every*60000;out.push({kind:'sp',name:'🧹 نظافة '+c.name,due,late:due<now,last:L})})}
- (D.pm||[]).forEach(c=>{if((c.role||'op')!==r)return;const L=(D.lastPM||{})[c.name],due=(L?L.at:(D.pmSince||now))+c.every*60000;out.push({kind:'pm',name:'🛠 '+c.name,due,late:due<now,last:L})});
+ if(r==='elec'){(D.elecR||[]).forEach(c=>{const L=(D.lastElecR||{})[c.name],due=roundDue('er',c).due;if(!due)return;out.push({kind:'er',name:'⚡ '+c.name,due,late:due<now,last:L})});const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))out.push({kind:'x',name:'🔢 قراءة عداد الكهرباء',late:true})}
+ if(r==='fore'){(D.crew||[]).forEach(c=>{const L=(D.lastCrew||{})[c.name],due=roundDue('crew',c).due;if(!due)return;out.push({kind:'cr',name:'👷 قسم '+c.name,due,late:due<now,last:L})});(D.spots||[]).forEach(c=>{const L=(D.lastSpot||{})[c.name],due=roundDue('spots',c).due;if(!due)return;out.push({kind:'sp',name:'🧹 نظافة '+c.name,due,late:due<now,last:L})})}
+ (D.pm||[]).forEach(c=>{if((c.role||'op')!==r)return;const L=(D.lastPM||{})[c.name],due=roundDue('pm',c).due;if(!due)return;out.push({kind:'pm',name:'🛠 '+c.name,due,late:due<now,last:L})});
  if(['op','asst','elec','fore'].includes(r)&&pwStopInfo(s).active){const me=pwSlots(s).find(x=>x.k===r);if(me)out.push({kind:'pw',name:'🔌 تابع قياس الكهرباء',due:me.due,late:me.due<now})}
  const K=x=>x.off?9e15:x.late?(x.due||0)-1e15:x.due==null?8e15:x.due;return out.sort((a,b)=>K(a)-K(b))}
 function mTodoHtml(){if(!D||ROLE!=='master'&&!VIEW)return '';const A=D.absent||{},now=NOW();
@@ -1676,7 +1704,7 @@ function chartsTab(L,A){const LS0=losses(L),ext=x=>!/تأخير الرجوع/.te
  const mach=Object.entries(bm).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v).slice(0,8);
  const pwD=days.map(d=>LS0.filter(x=>x.day===d&&/كهرباء|جهد/.test(x.cause)).reduce((a,x)=>a+x.min,0)/60);
  const C=R.settings.checks||[];let req={op:0,fo:0},done={op:0,fo:0};L.forEach(s=>C.forEach(c=>{const q=Math.floor(s.runMin/c.every);if(ckFor(c,'التشغيل'))req.op+=q;if(ckFor(c,'العمال'))req.fo+=q;done.op+=!ckFor(c,'التشغيل')?0:Math.min(q,s.checks.filter(x=>x.side==='التشغيل'&&x.point===c.name).length);done.fo+=Math.min(q,s.checks.filter(x=>x.side==='العمال'&&x.point===c.name).length)}));
- const CRs=R.settings.crew||[];let cq=0,cd=0;L.forEach(s=>CRs.forEach(c=>{const q=Math.floor(s.hours*60/c.every);cq+=q;cd+=Math.min(q,(s.crewR||[]).filter(x=>x.sec===c.name).length)}));
+ const CRs=R.settings.crew||[];let cq=0,cd=0;L.forEach(s=>CRs.forEach(c=>{const sp=((R.settings.timing)||{})['crew|'+c.name];if(sp&&sp.sh&&sp.sh!=='both'&&s.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return;const q=sp&&sp.m==='once'?1:sp&&sp.m==='times'?(sp.times||[]).length:sp&&sp.m==='every'?Math.floor(s.hours*60/(Math.max(1,+sp.n||1)*({min:1,hour:60,day:1440}[sp.u]||1))):Math.floor(s.hours*60/c.every);cq+=q;cd+=Math.min(q,(s.crewR||[]).filter(x=>x.sec===c.name).length)}));
  const hand=L.filter(s=>s.cleanOut||s.nextIn),handOk=hand.filter(s=>{const x=s.nextIn||s.cleanOut;return /نضيف/.test(x.st)&&!/مش/.test(x.st)}).length;
  const ent=L.filter(s=>s.runMin>0),entOk=ent.filter(s=>s.entered).length;
  const card=(t,sub,body,wide)=>`<div class="card vz-card${wide?' wide':''}"><h2>${t}</h2>${sub?`<p class="note" style="margin-top:-4px">${sub}</p>`:''}${body}</div>`;
@@ -1740,6 +1768,29 @@ function handAdmin(b){const HB=Object.assign({op:60,asst:60,elec:60,fore:60},D.h
    EM=Math.max(0,Math.round(+v('#erm')||0));call('setSettings',{vals:{hand_before:Object.keys(HB).map(k=>k+':'+HB[k]).join(','),hand_photo:JSON.stringify(HP),early_mins:EM}}).then(()=>{D.handBefore=HB;D.handPhoto=HP;D.earlyMins=EM;toast('اتحفظ ✓ — هيوصل لكل الشاشات خلال ثواني')}).catch(e=>toast(e.message))}};
  draw()}
 /* ---------- الإدارة: مخازن البادي وأجزائها + التستات + الخانات الإجبارية ---------- */
+/* ---------- الإدارة: ⏱ أوقات المتابعة — توقيت كل بند ---------- */
+const TK=[['check','🔎 الفحص (النقاط الحرجة)',()=>D.checks||[],'prod'],['crew','👷 متابعة العمال',()=>D.crew||[],'shift'],['spots','🧹 نقاط النظافة',()=>D.spots||[],'shift'],['pm','🛠 الصيانة الوقائية',()=>D.pm||[],'last'],['er','⚡ نقاط الكهربائي',()=>D.elecR||[],'last'],['volt','🔌 قراءات الجهد',()=>(D.volt||{}).points||[],'last'],['task','📋 المهام الإضافية',()=>D.tasks||[],'shift']];
+const TUL={min:'دقيقة',hour:'ساعة',day:'يوم'},TBL={last:'من آخر مرة',shift:'من أول الوردية',prod:'من بداية الإنتاج',clock:'في ساعة محددة'},TSH={both:'',day:' · النهاري بس',night:' · الليلي بس'};
+function tSum(sp,it){if(!sp)return (+it.every>0?'كل '+it.every+' دقيقة':(it.times||[]).length?'الساعة '+it.times.join('، '):'—')+' (الأصلي)';
+ const x=sp.m==='times'?'الساعة '+(sp.times||[]).join('، '):sp.m==='once'?'مرة في الوردية — '+({start:'أولها',end:'آخرها',any:'أي وقت'}[sp.once]||''):'كل '+sp.n+' '+(TUL[sp.u]||'')+' · '+(TBL[sp.base]||'')+(sp.base==='clock'?' '+sp.at:'');
+ return x+(TSH[sp.sh||'both']||'')+(sp.prod?' · والمصنع بينتج بس':'')}
+function timAdmin(b){const T=JSON.parse(JSON.stringify(D.timing||{}));
+ const draw=()=>{b.innerHTML=`<div class="card"><h2>⏱ أوقات المتابعة</h2><p class="note">لكل بند تختار: كل مدة (دقيقة/ساعة/يوم) والعد يبدأ من إمتى، أو أوقات محددة، أو مرة في الوردية — وتختار يظهر في النهاري ولا الليلي ولا الاتنين. البند اللي مالوش إعداد بيمشي بتوقيته الأصلي.</p></div>`+TK.map(([k,l,L])=>{const items=L();if(!items.length)return '';return `<div class="card"><h2>${l}</h2>${items.map((it,i)=>{const sp=T[k+'|'+it.name];return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(it.name)}</b><br><small style="color:${sp?'#1b5e20':'var(--mute)'}">${esc(tSum(sp,it))}</small></div><button type="button" class="btn ghost" data-te="${k}|${i}" style="white-space:nowrap">✏️ تعديل</button></div>`}).join('')}</div>`}).join('')+`<button type="button" class="btn" id="tsv" style="width:100%">💾 حفظ كل الأوقات</button>`;
+  b.querySelectorAll('[data-te]').forEach(x=>x.onclick=()=>{const[k,i]=x.dataset.te.split('|'),row=TK.find(r=>r[0]===k),it=row[2]()[+i],key=k+'|'+it.name,cur=T[key]||{m:'every',n:+it.every||60,u:'min',base:row[3],sh:'both',prod:k==='check'};edit(key,cur,it)});
+  $('#tsv').onclick=()=>call('setSettings',{vals:{timing:JSON.stringify(T)}}).then(()=>{D.timing=T;toast('اتحفظ ✓ — هيوصل لكل الشاشات خلال ثواني')}).catch(e=>toast(e.message))};
+ const edit=(key,cur,it)=>{modal('⏱ '+esc(it.name),chips('tm','الطريقة',['كل مدة','أوقات محددة','مرة في الوردية','الأصلي (من غير تعديل)'],{every:'كل مدة',times:'أوقات محددة',once:'مرة في الوردية'}[cur.m])+
+   `<div class="wide" data-tw="every"><div class="form" style="margin:0"><label>كل كام<input id="tn" type="number" min="1" inputmode="numeric" value="${cur.n||60}"></label></div>${chips('tu','الوحدة',['دقيقة','ساعة','يوم'],TUL[cur.u]||'دقيقة')}${chips('tb','العد يبدأ',['من آخر مرة','من أول الوردية','من بداية الإنتاج','في ساعة محددة'],TBL[cur.base]||'من آخر مرة')}<label style="display:block;margin-top:6px">الساعة (لو «في ساعة محددة»)<input id="ta" type="time" value="${cur.at||'10:00'}"></label></div>`+
+   `<label class="wide" data-tw="times">الساعات (مفصولة بفاصلة، مثال: 09:00, 13:00, 17:00)<input id="tt" value="${esc((cur.times||[]).join(', '))}"></label>`+
+   `<div class="wide" data-tw="once">${chips('to','إمتى في الوردية',['أولها','آخرها','أي وقت'],{start:'أولها',end:'آخرها',any:'أي وقت'}[cur.once]||'أي وقت')}</div>`+
+   chips('ts','يظهر في',['الاتنين','النهاري بس','الليلي بس'],{both:'الاتنين',day:'النهاري بس',night:'الليلي بس'}[cur.sh||'both'])+chips('tp','بس والمصنع بينتج؟',['لأ','أيوه'],cur.prod?'أيوه':'لأ'),()=>{
+   const m=v('#tm');if(/الأصلي/.test(m)){delete T[key];draw();return}
+   const sp={m:m==='أوقات محددة'?'times':m==='مرة في الوردية'?'once':'every',sh:{'الاتنين':'both','النهاري بس':'day','الليلي بس':'night'}[v('#ts')]||'both',prod:v('#tp')==='أيوه'};
+   if(sp.m==='every'){sp.n=Math.max(1,Math.round(+v('#tn')||0));sp.u={'دقيقة':'min','ساعة':'hour','يوم':'day'}[v('#tu')]||'min';sp.base={'من آخر مرة':'last','من أول الوردية':'shift','من بداية الإنتاج':'prod','في ساعة محددة':'clock'}[v('#tb')]||'last';if(sp.base==='clock'){sp.at=v('#ta');if(!/^\d{1,2}:\d{2}$/.test(sp.at))return 'اكتب الساعة'}if(!sp.n)return 'اكتب المدة'}
+   if(sp.m==='times'){sp.times=v('#tt').split(/[,،\s]+/).map(x=>x.trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x));if(!sp.times.length)return 'اكتب ساعة واحدة على الأقل زي 09:00'}
+   if(sp.m==='once')sp.once={'أولها':'start','آخرها':'end','أي وقت':'any'}[v('#to')]||'any';
+   T[key]=sp;draw();toast('اتغير — متنساش «💾 حفظ كل الأوقات»')},'تمام');
+  const sw=()=>{const m=v('#tm');document.querySelectorAll('[data-tw]').forEach(x=>x.hidden=!(x.dataset.tw==='every'&&m==='كل مدة'||x.dataset.tw==='times'&&m==='أوقات محددة'||x.dataset.tw==='once'&&m==='مرة في الوردية'))};sw();$('#modal').addEventListener('click',()=>setTimeout(sw,0))};
+ draw()}
 /* ---------- الإدارة: الريتور — مخازنه وأماكن دخوله ونسبة الطاقة وهو شغال ريتور بس ---------- */
 function retAdmin(b){let S=(D.retStores||['مخزن الريتور']).slice(),E=(D.retEntries||['من عند الهافالي','قبل الليزر']).slice(),P=+(D.retOnlyPct??40);
  const list=(arr,id,ph)=>`${arr.map((x,i)=>`<div style="display:flex;gap:6px;margin-bottom:6px"><input data-${id}="${i}" value="${esc(x)}" style="flex:1"><button type="button" class="btn ghost" data-${id}x="${i}">🗑</button></div>`).join('')}<button type="button" class="btn ghost" id="${id}add" style="width:100%">➕ ${ph}</button>`;
@@ -1772,7 +1823,7 @@ function padAdmin(b){const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.par
    call('setSettings',{vals:{warehouses:ok.map(w=>w.name+':'+w.parts).join(','),wh_parts:JSON.stringify(WP),pad_tests:TN,pad_tests_min:TM,pad_ext:XN,pad_ext_min:XM,pad_req:RQ.join(',')}}).then(()=>{D.warehouses=ok.map(w=>({name:w.name,parts:w.parts}));D.whParts=WP;D.padTests=TN;D.padTestsMin=TM;D.padExt=XN;D.padExtMin=XM;D.padReq=RQ;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
  draw()}
 /* ---------- الإدارة الكاملة ---------- */
-const AS=[['work','🧭 الشغل والتنسيق',0],['mfx','⚙️ تأثير الماكينات',0],['hand','🔁 الاستلام والتسليم',0],['pad','🌾 البادي والمخازن',0],['ret','♻ الريتور',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
+const AS=[['work','🧭 الشغل والتنسيق',0],['mfx','⚙️ تأثير الماكينات',0],['hand','🔁 الاستلام والتسليم',0],['pad','🌾 البادي والمخازن',0],['ret','♻ الريتور',0],['tim','⏱ أوقات المتابعة',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
 let AD={sheet:'links',data:null,q:''};
 function adminTab(){
  return `<div class="card"><h2>⚙️ الإدارة الكاملة</h2><p class="note">من هنا تعدّل أو تحذف أي حاجة من غير ما تفتح الشيت. كل تعديل بيتسجل في «سجل التعديلات». السجلات بتتعرض للفترة اللي فوق.</p>
@@ -1783,6 +1834,7 @@ async function adminLoad(){
  if(AD.sheet==='hand'){handAdmin(b);return}
  if(AD.sheet==='pad'){padAdmin(b);return}
  if(AD.sheet==='ret'){retAdmin(b);return}
+ if(AD.sheet==='tim'){timAdmin(b);return}
  if(AD.sheet==='work'){b.innerHTML='<div class="card">جاري التحميل…</div>';let S0;try{S0=(await call('adminGet',{sheet:'الإعدادات'})).rows.reduce((o,r)=>(o[r.v[0]]=r.v[1],o),{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
   const RR=[['op','🔧 المشغل'],['asst','🧑‍🔧 مشغل 2/3'],['elec','⚡ الكهربائي'],['fore','👷 رئيس العمال'],['prod','📦 الإنتاج'],['paddy','🌾 البادي']];
   let AR=String(S0.arrive_roles||'op,asst,elec,fore,prod,paddy').split(',').map(x=>x.trim()).filter(Boolean);const TG={};String(S0.task_gap||'op:5,asst:5,elec:5,fore:5').split(',').forEach(p=>{const[a,b2]=p.split(':');if(a)TG[a.trim()]=+b2||0});
@@ -2051,7 +2103,7 @@ function adminEdit(r){
 }
 /* ---------- التقييم ---------- */
 const EVAL_DEF=EL.EVAL_DEF,ITEMS=EL.ITEMS,ROLEL=EL.ROLEL,grade=EL.grade;
-const ecfg=()=>Object.assign(EL.ecfg(R&&R.settings.evalCfg),{crew:R&&R.settings.crew,spots:R&&R.settings.spots,pwTarget:R&&R.settings.pwTarget,pwRecheck:R&&R.settings.pwRecheck});
+const ecfg=()=>Object.assign(EL.ecfg(R&&R.settings.evalCfg),{timing:R&&R.settings.timing,crew:R&&R.settings.crew,spots:R&&R.settings.spots,pwTarget:R&&R.settings.pwTarget,pwRecheck:R&&R.settings.pwRecheck});
 const personScores=(L,c)=>EL.personScores(L,c,R.settings.checks||[]);
 let EV={role:'op'};
 const PADDY_ST_M=[['لا يوجد بادي في المخزن الرئيسي','لا يوجد بادي',''],['إهمال من العمال','إهمال من العمال','bad'],['الشيفت السابق ترك الحاسي فاضية','الحاسي اتسلمت فاضية','bad'],['تم تسليم الحاسي مليانة بالبادي','اتسلمت مليانة','good']];
