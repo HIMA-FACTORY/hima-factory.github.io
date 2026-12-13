@@ -393,9 +393,9 @@ let BGINIT=null;
 async function start(){
  if(!PIN)return login();
  const C0=LS.get('init',null),P0=call('init',{});let slow=false;
- try{D=await (C0&&C0.role===ROLE?Promise.race([P0,new Promise((_,no)=>setTimeout(()=>{slow=true;no(Object.assign(new Error('slow'),{net:1}))},8000))]):P0);}catch(e){if(e.net){D=C0;if(!D){$('#app').innerHTML='<div class="card note warn" style="text-align:center">📴 مفيش اتصال بالإنترنت — بيحاول تاني لوحده…<br><button class="btn" style="margin-top:8px" onclick="start()">🔄 جرّب دلوقتي</button></div>';clearTimeout(window.__rt);window.__rt=setTimeout(start,10000);return}
+ try{D=await (C0&&C0.role===ROLE?Promise.race([P0,new Promise((_,no)=>setTimeout(()=>{slow=true;no(Object.assign(new Error('slow'),{net:1}))},8000))]):P0);if(C0&&C0.role===ROLE)D=mergeLocal(D,C0);}catch(e){if(e.net){D=C0;if(!D){$('#app').innerHTML='<div class="card note warn" style="text-align:center">📴 مفيش اتصال بالإنترنت — بيحاول تاني لوحده…<br><button class="btn" style="margin-top:8px" onclick="start()">🔄 جرّب دلوقتي</button></div>';clearTimeout(window.__rt);window.__rt=setTimeout(start,10000);return}
   toast(slow?'النت بطيء — فتحت آخر بيانات محفوظة وبحدّث في الخلفية':'بدون اتصال — هتسجّل والبيانات هتتبعت لما النت يرجع');
-  if(slow&&BGINIT!==P0){BGINIT=P0;P0.then(d=>{if(BGINIT!==P0)return;D=d;LS.set('init',D);if(!$('#modal').firstChild&&!$('#lf'))renderRole()}).catch(()=>{})}}else{if(!e.auth&&!$('#expbox'))$('#app').innerHTML=`<div class="card note warn">⚠ ${esc(e.message||'حصلت مشكلة')}<br><button class="btn" style="margin-top:8px" onclick="location.reload()">🔄 جرّب تاني</button></div>`;return}}
+  if(slow&&BGINIT!==P0){BGINIT=P0;P0.then(d=>{if(BGINIT!==P0)return;D=mergeLocal(d,D);LS.set('init',D);if(!$('#modal').firstChild&&!$('#lf'))renderRole()}).catch(()=>{})}}else{if(!e.auth&&!$('#expbox'))$('#app').innerHTML=`<div class="card note warn">⚠ ${esc(e.message||'حصلت مشكلة')}<br><button class="btn" style="margin-top:8px" onclick="location.reload()">🔄 جرّب تاني</button></div>`;return}}
  LS.set('init',D);
  if(D.epoch){const q0=queue.length+other.length;queue=queue.filter(e=>e.ts>=D.epoch);other=other.filter(e=>(e.data.ts||0)>=D.epoch);LS.set('queue',queue);LS.set('queue2',other);if(q0!==queue.length+other.length)toast('اتمسحت تسجيلات قديمة من فترة التجارب')}
  if(D.names&&D.names.length&&!NAME&&ROLE!=='master'&&!VIEW)return pickName();
@@ -554,7 +554,18 @@ const SIDE=OPR?'التشغيل':ROLE==='fore'?'العمال':ROLE==='elec'?'ال
 function levels(n){return /^نظافة/.test(n)?['✅ اتنضفت','⚠ اتنضفت جزئي','❌ ما اتنضفتش']:/الرباص|النخالة/.test(n)?['✅ سليم','⚠ فيه أرز قليل','❌ فيه أرز كتير']:/الخارج/.test(n)?['✅ نضيف','⚠ حبة صفرا قليلة','❌ حبة صفرا كتير']:/الخولي/.test(n)?['✅ خولي بس','⚠ فيه أرز سليم قليل','❌ فيه أرز سليم كتير']:['✅ سليم','⚠ ملاحظة','❌ مشكلة']}
 const NUM=n=>n?`<span class="num">رقم ${n}</span>`:'';
 const ago=ms=>{const m=Math.round((NOW()-ms)/60000);return m<60?m+' د':Math.floor(m/60)+' س '+(m%60)+' د'};
-const sameShift=x=>{const c=D.cur||{};return x&&x.day===c.day&&x.shift===c.shift};
+/* تسجيل الوردية: نفس اليوم والوردية، أو الشخص نفسه (اسمه على رابطه) سجّله قبل ورديته بشوية — الاسم والرابط هما الفيصل */
+const EARLY=()=>Math.max(0,+((D&&D.earlyMins)??120))*60000;
+const sameShift=x=>{const c=D.cur||{};if(!x)return false;if(x.day===c.day&&x.shift===c.shift)return true;return !!(x.by&&NAME&&nmzC(x.by)===nmzC(NAME)&&c.from&&+x.at>=c.from-EARLY()&&+x.at<=(c.to||Infinity))};
+/* لما البيانات تيجي من الشيت: أي تسجيل عملته من الموبايل ولسه ما وصلش يفضل ظاهر إنه اتعمل */
+const KEEP_F=['opHand','toolsHand','cleanHand','lastChecks','lastCrew','lastSpot','lastPM','lastElecR','lastTasks','lastVolt'];
+function mergeLocal(n,o){if(!n||!o||ROLE==='master'||VIEW||n.role!==o.role)return n;const fresh=x=>x&&+x.at&&Date.now()-x.at<12*3600000;
+ KEEP_F.forEach(f=>{const O=o[f]||{},N=n[f]=n[f]||{};Object.keys(O).forEach(k=>{const a=O[k],b=N[k];if(fresh(a)&&(!b||(+b.at||0)<+a.at))N[k]=a})});
+ const c=n.cur||{},E=Math.max(0,+(n.earlyMins??120))*60000,OA=(o.arrived||{})[ROLE]||{};n.arrived=n.arrived||{};const NA=n.arrived[ROLE]=n.arrived[ROLE]||{};
+ Object.keys(OA).forEach(k=>{const a=OA[k];if(a&&c.from&&+a.at>=c.from-E&&!NA[k])NA[k]=a});
+ ['lastMeter','lastShiftEnd'].forEach(f=>{const a=o[f],b=n[f];if(fresh(a)&&(!b||+b.at<+a.at))n[f]=a});
+ const op=(o.paddySt||[])[0],np=(n.paddySt||[])[0];if(fresh(op)&&(!np||+np.at<+op.at))(n.paddySt=n.paddySt||[]).unshift(op);
+ return n}
 const SROLE={التشغيل:'op',العمال:'fore',الكهربائي:'elec',المساعد:'asst'},SLBL={التشغيل:'🔧 المشغل',العمال:'👷 رئيس العمال',الكهربائي:'⚡ الكهربائي',المساعد:'🧑‍🔧 مشغل 2/3'};
 const whoEff=c=>{const A=(D&&D.absent)||{},SB=(D&&D.subs)||{},o=[];(c.who&&c.who.length?c.who:['op','fore']).forEach(r=>{const x=A[r]?SB[r]:r;if(x&&!A[x]&&o.indexOf(x)<0)o.push(x)});return o};
 const ckFor=(c,sd)=>whoEff(c).includes(SROLE[sd]);
@@ -833,7 +844,7 @@ function foreView(){
 const EFFECTS=['وقّفت الإنتاج','طاقة مخفضة','ما أثرتش'];
 /* تأثير كل ماكينة من الإدارة: الأثر الافتراضي + الاختيارات اللي تظهر للمشغل + نسبة الطاقة الضايعة (الافتراضي: ما أثرتش) */
 const FXL={stop:'وقّفت الإنتاج',partial:'طاقة مخفضة',none:'ما أثرتش'};
-function mfx(n){const f=(D.machFx||{})[n]||{};return{fx:FXL[f.fx]?f.fx:'none',pct:f.fx==='stop'?100:(f.pct!=null&&f.pct!==''?+f.pct:(D.partialPct||50)),opts:(f.opts||[]).filter(o=>FXL[o]).length?f.opts.filter(o=>FXL[o]):['stop','partial','none']}}
+function mfx(n){if(n==='ريتور بس')return{fx:'partial',pct:Math.max(0,Math.min(100,100-(+(D.retOnlyPct??40)))),opts:['partial']};const f=(D.machFx||{})[n]||{};return{fx:FXL[f.fx]?f.fx:'none',pct:f.fx==='stop'?100:(f.pct!=null&&f.pct!==''?+f.pct:(D.partialPct||50)),opts:(f.opts||[]).filter(o=>FXL[o]).length?f.opts.filter(o=>FXL[o]):['stop','partial','none']}}
 function applyFx(efId,names){const g=document.querySelector(`.chips[data-for="${efId}"]`);if(!g)return;names=(names||[]).filter(Boolean);
  if(!names.length){g.querySelectorAll('.chipb').forEach(b=>b.hidden=false);return}
  const F=names.map(mfx),R={stop:3,partial:2,none:1},al=new Set();F.forEach(f=>f.opts.forEach(o=>al.add(o)));
@@ -866,8 +877,8 @@ function rtModal(kind){const M=RT[kind],ms=Object.keys(M),R=kind==='رول',w=R?
  const fill=()=>{const m=v('#rm')||ms[0],o=M[m]||[],b=$('#rsc');if(!b)return;if(b.dataset.m===m)return;b.dataset.m=m;b.innerHTML=o.map(x=>`<button type="button" class="chipb" data-v="${x}">${x}</button>`).join('');$('#rs').value='';b.querySelectorAll('.chipb').forEach(x=>x.onclick=()=>{b.querySelectorAll('.chipb').forEach(y=>y.classList.remove('on'));x.classList.add('on');$('#rs').value=x.dataset.v})};
  fill();applyFx('ref',[v('#rm')||ms[0]]);$('#modal').addEventListener('click',()=>setTimeout(()=>{const m0=v('#rm')||ms[0];fill();if($('#ref')&&$('#ref').dataset.m!==m0){$('#ref').dataset.m=m0;applyFx('ref',[m0])}},0))}
 /* ---------- تسليم واستلام الوردية بين المشغلين ---------- */
-const OPST=['شغال طبيعي','شغال جزئي','شغال بدون إنتاج','واقف','مقفول'];
-function stNow(s){const C=classify(s);return s.line==='ينتج'?(partOpen(s).length?'شغال جزئي':'شغال طبيعي'):s.line==='إقلاع'?'إقلاع':s.line==='بدون إنتاج'?'شغال بدون إنتاج':s.line==='واقف'?'واقف':'مقفول'}
+const OPST=['شغال طبيعي','شغال جزئي','شغال ريتور بس','شغال بدون إنتاج','واقف','مقفول'];
+function stNow(s){const C=classify(s);return s.line==='ينتج'?(retOnly(s)?'شغال ريتور بس':partOpen(s).length?'شغال جزئي':'شغال طبيعي'):s.line==='إقلاع'?'إقلاع':s.line==='بدون إنتاج'?'شغال بدون إنتاج':s.line==='واقف'?'واقف':'مقفول'}
 function openSum(s){return (s.open||[]).map(o=>(o.type==='وقفة ماكينة'?'ماكينة واقفة':o.type)+(o.mach?' '+o.mach:'')).join('، ')}
 function renderOpHand(){const b=$('#ophand');if(!b)return;const H=D.opHand||{},inn=H['استلام وردية'],out=H['تسليم وردية'],cu=D.cur||{},myIn=inn&&sameShift(inn),myOut=out&&sameShift(out),prev=out&&!myOut?out:null;
  b.innerHTML=`<div style="margin-bottom:10px"><div class="lbl">📥 استلام الوردية</div>${myIn?`<p class="note" style="margin:4px 0"><b class="${/مختلف/.test(inn.level)?'bad':'good'}">${/مختلف/.test(inn.level)?'❌':'✅'} ${esc(inn.level)}</b>${inn.note?' — '+esc(inn.note):''} · ${hm(inn.at)}</p>`:`${prev?`<p class="note" style="margin:4px 0">اتسلّمت: <b>${esc(prev.level)}</b>${prev.note?' — '+esc(prev.note):''}${prev.by?' · من '+esc(prev.by):''}</p>`:'<p class="note" style="margin:4px 0">الوردية اللي قبلك ما سجّلتش تسليم.</p>'}<div class="ckbtns" style="grid-template-columns:1fr 1fr"><button type="button" class="ckb ckb0" data-oh="ok">✅ استلمت ${prev?'زي ما اتسلّم':'— المصنع '+esc(stNow(D.state||{}))}</button><button type="button" class="ckb ckb2" data-oh="diff">❌ استلمت مختلف</button></div>`}</div>
@@ -881,15 +892,16 @@ function opHandDo(k,prev){const s=D.state||{},st=stNow(s),save=(type,lv,what,not
 const PRK=[['r25','رقيق 25'],['r50','رقيق 50'],['g25','غليظ 25'],['g50','غليظ 50'],['m25','منه مفوضية 25'],['m50','منه مفوضية 50'],['ret50','ريتور مجنب 50'],['used50','ريتور اتشغل 50']],WSK=[['rb50','رباص 50'],['kh50','خولي الليزر 50'],['nt50','خولي نتوير 50']];
 const RETT=['رقيق 25','رقيق 50','غليظ 25','غليظ 50','مفوضية 25','مفوضية 50','رباص 50','خولي الليزر 50','خولي نتوير 50','نخالة 50'];
 function prodView(){
- $('#app').innerHTML=`${viewTabs('📦 الشغل','🍚 مخزون الأبيض')}<div id="qn" style="text-align:center;margin-bottom:6px"></div>${stepArrive()}
- ${stepH(2,'استلام إنتاج الوردية من المشغل')}<div id="prcv"></div>${stepH(3,'الرصيد واللي داخل وطالع')}
- <div class="card" style="border:2px solid #2e7d32"><h2>📦 رصيد المصنع</h2><p class="note">الإنتاج اللي دخل + المرتجع − اللي طلع. لو الرصيد مش مظبوط اعمل جرد.</p><div id="stk"></div><button class="btn ghost" id="stkc" style="width:100%;margin-top:8px">📝 جرد (ظبط الرصيد بالعدد الفعلي)</button></div>
- <div class="card"><h2>↩ أرز مرتجع</h2><p class="note">أي أرز رجع للمصنع — بنوعه وعدد الشكاير.</p><button class="btn" id="retadd" style="width:100%">↩ إضافة أرز مرتجع</button><div id="retl"></div></div>
- <div class="card" style="border:2px solid #1565c0"><h2>🚚 طالع من المصنع (مبيعات)</h2><p class="note">أي حاجة خرجت من المصنع: أرز، رباص، خولي، نخالة — بالنوع والعدد ورايحة لمين.</p><button class="btn" id="outadd" style="width:100%;background:#1565c0">🚚 تسجيل حاجة طالعة</button><div id="outl"></div></div>
- ${bagsCard()}${msgBtn()}
- <p class="note">إنت مسؤول الإنتاج: بتستلم إنتاج الوردية من المشغل وتطابقه، وبتسجل المخلفات (رباص، خولي الليزر، خولي نتوير، نخالة)، والأرز المرتجع، واللي طالع من المصنع، والشكاير الفاضية.</p>`;
- wireSteps();$('#retadd').onclick=retAdd;$('#outadd').onclick=outAdd;$('#stkc').onclick=stockCount;renderProdRecv();renderReturns();renderOuts();renderStock();loadBags();
- wireViewTabs('white');
+ const home=`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:6px"></div>
+  <div class="secT">📥 إنتاج الوردية من المشغل</div><div id="prcv"></div>
+  <div class="card"><h2>♻ ريتور ومفوضية شغالين دلوقتي</h2><div id="open" class="open"></div><p class="note" style="margin:6px 0 0">لما الريتور يخلص اقفله من هنا لو المشغل ما قفلوش.</p></div>${msgBtn()}
+  <p class="note">إنت مسؤول الإنتاج والمسؤول الأخير عن تسجيله: بتراجع إنتاج المشغل وتأكده أو تصلّحه، وبتسجل المرتجع واللي طالع، وبتظبط المخازن.</p>`;
+ const move=`<div class="secT">🚚 داخل وطالع</div>
+  <div class="card"><h2>↩ أرز مرتجع</h2><p class="note">بنوعه وعدد الشكاير — وتختار يدخل مخزن المنتج النهائي ولا مخزن الريتور.</p><button class="btn" id="retadd" style="width:100%">↩ إضافة أرز مرتجع</button><div id="retl"></div></div>
+  <div class="card" style="border:2px solid #1565c0"><h2>🚚 طالع من المصنع (مبيعات)</h2><p class="note">أرز، رباص، خولي، نخالة — بالنوع والعدد ورايحة لمين.</p><button class="btn" id="outadd" style="width:100%;background:#1565c0">🚚 تسجيل حاجة طالعة</button><div id="outl"></div></div>
+  <div class="card" style="border:2px solid #2e7d32"><h2>📦 رصيد الأبيض السريع</h2><div id="stk"></div><button class="btn ghost" id="stkc" style="width:100%;margin-top:8px">📝 جرد (ظبط الرصيد بالعدد الفعلي)</button></div>`;
+ $('#app').innerHTML=tabShell([['home','📥','الاستلام',home],['stk','🍚','المخزون',`<div data-stk="white"></div>`],['move','🚚','داخل وطالع',move],bagOwner()?['bags','🛍','الشكاير',bagsCard()]:null])+'<span id="chip" hidden></span><span id="since" hidden></span>';
+ wireTabs();wireSteps();$('#retadd').onclick=retAdd;$('#outadd').onclick=outAdd;$('#stkc').onclick=stockCount;renderOpen();renderProdRecv();renderReturns();renderOuts();renderStock();loadBags();lazyTab();
 }
 function renderProdRecv(){const b=$('#prcv');if(!b)return;const L=D.prodPending||[];
  b.innerHTML=L.length?L.map(x=>`<div class="card" style="border:3px solid #b26a00"><h2>📥 إنتاج مستني استلامك</h2><p style="margin:0 0 6px"><b>وردية ${esc(x.shift)} — ${esc(x.day)}</b> · سجّله ${esc(x.by||'')}</p>
@@ -905,8 +917,10 @@ function prodRecvDo(id){const x=(D.prodPending||[]).find(y=>y.id===id);if(!x)ret
   call('prodRecv',{id,ok:!diffs.length,vals,bran:br,note:v('#pv_note')}).then(r=>{D.prodPending=r||[];renderProdRecv();toast(diffs.length?'اتسجل الاستلام ✓ والفرق طلع للمدير':'اتسجل الاستلام — مطابق ✓')}).catch(e=>toast(e.message));return true},'✅ تأكيد الاستلام');
  const upd=()=>{const n=[...document.querySelectorAll('[id^="pv_"][data-o]')].filter(e=>(+e.value||0)!==+e.dataset.o).length;const p=$('#pvd');if(p){p.textContent=n?'⚠ فيه فرق في '+n+' بند — هيطلع للمدير':'✅ مطابق';p.style.color=n?'#c62828':'#2e7d32'}};
  document.querySelectorAll('[id^="pv_"][data-o]').forEach(e=>e.oninput=upd);upd()}
-function retAdd(){modal('↩ أرز مرتجع',`<div class="wide"><div class="lbl">النوع</div><div class="chips" data-for="rt_t">${RETT.map(t=>`<button type="button" class="chipb" data-v="${t}">${t}</button>`).join('')}</div><input id="rt_t" type="hidden"></div><label>عدد الشكاير<input id="rt_q" type="number" inputmode="numeric" min="1"></label><label>راجع من<input id="rt_f" placeholder="مثال: المخزن، عميل، السوق"></label><label class="wide">ملاحظة / السبب<input id="rt_n"></label>`,()=>{
+function retAdd(){modal('↩ أرز مرتجع',`<div class="wide"><div class="lbl">النوع</div><div class="chips" data-for="rt_t">${RETT.map(t=>`<button type="button" class="chipb" data-v="${t}">${t}</button>`).join('')}</div><input id="rt_t" type="hidden"></div><label>عدد الشكاير<input id="rt_q" type="number" inputmode="numeric" min="1"></label><label>راجع من<input id="rt_f" placeholder="مثال: المخزن، عميل، السوق"></label>${chips('rt_d','يدخل فين؟',['مخزن المنتج النهائي','مخزن الريتور (هيتعاد تشغيله)'],'مخزن المنتج النهائي')}${chips('rt_s','أنهي مخزن ريتور؟',D.retStores||['مخزن الريتور'],(D.retStores||['مخزن الريتور'])[0])}<label class="wide">ملاحظة / السبب<input id="rt_n"></label>`,()=>{
   const t=v('#rt_t'),q=+v('#rt_q')||0;if(!t)return 'اختار النوع';if(q<=0)return 'اكتب عدد الشكاير';
+  const toR=/ريتور/.test(v('#rt_d'));if(toR&&RTT().indexOf(t)<0)return 'الصنف ده مش من أصناف الريتور';
+  if(toR){pushEvent({type:'أرز مرتجع',mach:t,qty:q,cause:v('#rt_f'),effect:'مخزن الريتور',note:v('#rt_n')});pushAction('retMove',{kind:'مرتجع',store:v('#rt_s'),items:{[t]:q},note:(v('#rt_f')?'راجع من '+v('#rt_f'):'')+(v('#rt_n')?' — '+v('#rt_n'):'')},'مرتجع للريتور');retLocal(v('#rt_s'),{[t]:q},1);D.returns=[{at:NOW(),type:t,qty:q,from:'♻ '+v('#rt_s'),by:NAME,note:v('#rt_n')}].concat(D.returns||[]);setTimeout(renderReturns,50);return}
   pushEvent({type:'أرز مرتجع',mach:t,qty:q,cause:v('#rt_f'),note:v('#rt_n')});stockAdj(t,q);D.returns=[{at:NOW(),type:t,qty:q,from:v('#rt_f'),by:NAME,note:v('#rt_n')}].concat(D.returns||[]);setTimeout(renderReturns,50)},'↩ تسجيل')}
 const stBal=t=>(((D.stock||{}).bal)||{})[t]||0;
 const stockTable=()=>{const T=(D.stock||{}).types||RETT,B=(D.stock||{}).bal||{},kg=t=>(/25$/.test(t)?25:50),wt=k=>{const x=Math.abs(k)>=1000?(k/1000).toLocaleString('en',{maximumFractionDigits:2})+' طن':Math.round(k).toLocaleString('en')+' كجم';return k<0?'−'+x.replace('-',''):x},cl=n=>n<0?'#c62828':n>0?'var(--g2)':'var(--mute)',cat=t=>t.replace(/\s*\d+$/,'');
@@ -935,7 +949,8 @@ const TABS={};
 function tabShell(T){T=T.filter(Boolean);const cur=T.some(t=>t[0]===TABS[ROLE])?TABS[ROLE]:T[0][0];
  return T.map(t=>`<div class="tabp" data-tp="${t[0]}"${t[0]===cur?'':' hidden'}>${t[3]}</div>`).join('')+`<nav id="bnav">${T.map(t=>`<button type="button" data-tb2="${t[0]}" class="${t[0]===cur?'on':''}"><span>${t[1]}</span>${t[2]}<i class="bdg" hidden></i></button>`).join('')}</nav>`}
 function wireTabs(){document.querySelectorAll('[data-tb2]').forEach(b=>b.onclick=()=>goTab(b.dataset.tb2))}
-function goTab(k){TABS[ROLE]=k;document.querySelectorAll('.tabp').forEach(p=>p.hidden=p.dataset.tp!==k);document.querySelectorAll('[data-tb2]').forEach(b=>b.classList.toggle('on',b.dataset.tb2===k));window.scrollTo({top:0})}
+function goTab(k){TABS[ROLE]=k;document.querySelectorAll('.tabp').forEach(p=>p.hidden=p.dataset.tp!==k);document.querySelectorAll('[data-tb2]').forEach(b=>b.classList.toggle('on',b.dataset.tb2===k));window.scrollTo({top:0});lazyTab()}
+function lazyTab(){const p=document.querySelector('.tabp:not([hidden])'),z=p&&p.querySelector('[data-stk]');if(z)stockTab(z.dataset.stk,z)}
 function showEl(el){if(!el)return;const p=el.closest('.tabp');if(p&&p.hidden)goTab(p.dataset.tp);setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)},80)}
 const homeTodo=()=>`<div class="secT">✅ اللي عليك دلوقتي</div><div id="todo"></div><div id="pwbox"></div>`;
 const allTab=extra=>`<div class="secT">✅ كل المواعيد</div><p class="note" style="margin:0 4px 6px">مترتبة بنوعها — المتأخر أحمر، واللي جه ميعاده برتقالي. دوس على أي بند تسجّله.</p><div id="tdall"></div>${extra||''}`;
@@ -977,23 +992,48 @@ function renderOpen(){if($('#ophand'))setTimeout(renderOpHand,0);
  if(main){const B=(c,a,t,sub)=>`<button class="st ${c}" data-m="${a}"><b>${t}</b><small>${sub}</small></button>`;
   main.innerHTML=s.line==='متوقف'?B('c-run','start','▶ تشغيل المصنع','الماكينات بدأت تدور')
   :s.line==='إقلاع'?B('c-start','first','⚪ أول أرز وصل الخزان','المصنع بدأ ينتج')+B('c-stop','stop','⏸ توقف قبل الإنتاج','حصل مشكلة في الإقلاع')+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل')
-  :s.line==='ينتج'?(partOpen(s).length?B('c-run','normal','✅ رجع طبيعي','الماكينة اتصلحت والإنتاج رجع كامل')+B('c-stop','stopfix','⏸ وقّفت عشان أصلّح','المصنع هيقف لحد ما العطل يتصلح')+B('c-part','fault','⚠ عطل تاني','عطل أو مشكلة جديدة'):B('c-stop','fault','⚠ عطل أو مشكلة','ماكينة أو المصنع كله — وبعدها تختار الأثر')+B('c-idle','idle','🔄 شغال بدون إنتاج','الماكينات دايرة والأرز مش نازل'))+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل')
-  :s.line==='بدون إنتاج'?B('c-run','resume','⚪ الأرز وصل الخزان','المصنع رجع ينتج')+B('c-stop','stop','⏸ المصنع وقف','الماكينات وقفت')+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل')
-  :B('c-start','spin','🔧 الماكينات رجعت تدور','اتصلحت — ولسه الأرز ما وصلش الخزان')+B('c-run','resume','⚪ الأرز وصل الخزان','المصنع رجع ينتج على طول (وقفة قصيرة)')+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل');
+  :s.line==='ينتج'&&retOnly(s)?B('c-run','retback','🌾 البادي رجع — إنتاج طبيعي','الريتور خلص أو البادي رجع مع الريتور')+B('c-stop','stop','⏸ المصنع وقف','الماكينات وقفت')+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل')
+  :s.line==='ينتج'?(partOpen(s).length?B('c-run','normal','✅ رجع طبيعي','الماكينة اتصلحت والإنتاج رجع كامل')+B('c-stop','stopfix','⏸ وقّفت عشان أصلّح','المصنع هيقف لحد ما العطل يتصلح')+B('c-part','fault','⚠ عطل تاني','عطل أو مشكلة جديدة'):B('c-stop','fault','⚠ عطل أو مشكلة','ماكينة أو المصنع كله — وبعدها تختار الأثر')+B('c-idle','idle','🔄 شغال بدون إنتاج','الماكينات دايرة والأرز مش نازل')+B('c-part','retonly','♻ ريتور بس','من غير بادي — حوالي '+(+(D.retOnlyPct??40))+'% من الطاقة'))+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل')
+  :s.line==='بدون إنتاج'?B('c-run','resume','⚪ الأرز وصل الخزان','المصنع رجع ينتج')+B('c-part','retonly','♻ ريتور بس','من غير بادي')+B('c-stop','stop','⏸ المصنع وقف','الماكينات وقفت')+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل')
+  :B('c-start','spin','🔧 الماكينات رجعت تدور','اتصلحت — ولسه الأرز ما وصلش الخزان')+B('c-run','resume','⚪ الأرز وصل الخزان','المصنع رجع ينتج على طول (وقفة قصيرة)')+B('c-part','retonly','♻ ريتور بس','هيشتغل ريتور من غير بادي')+B('c-off','shut','⏹ قفل المصنع','نهاية التشغيل');
   main.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>OPA[b.dataset.m]());dock(main)}
  if($('#chk'))renderChecks();
  if($('#pwbox'))renderPower();
  const op=$('#open');if(!op)return;
- op.innerHTML=(s.open||[]).filter(o=>ROLE==='prod'?['بداية ريتور','بداية مفوضية'].includes(o.type):(opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type))).map((o,i)=>`<div><span><b>${esc(o.type)}</b>${o.mach?' · '+esc(o.mach):''}${o.cause?' · '+esc(o.cause):''} · من ${hm(o.since)}</span><button class="btn sm" data-end="${i}">${esc(PAIR[o.type])}</button></div>`).join('');
- const list=(s.open||[]).filter(o=>ROLE==='prod'?['بداية ريتور','بداية مفوضية'].includes(o.type):(opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type)));
+ op.innerHTML=(s.open||[]).filter(o=>!(o.type==='طاقة مخفضة'&&o.mach==='ريتور بس')).filter(o=>ROLE==='prod'?['بداية ريتور','بداية مفوضية'].includes(o.type):(opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type))).map((o,i)=>`<div><span><b>${esc(o.type)}</b>${o.mach?' · '+esc(o.mach):''}${o.cause?' · '+esc(o.cause):''} · من ${hm(o.since)}</span><button class="btn sm" data-end="${i}">${esc(PAIR[o.type])}</button></div>`).join('');
+ const list=(s.open||[]).filter(o=>!(o.type==='طاقة مخفضة'&&o.mach==='ريتور بس')).filter(o=>ROLE==='prod'?['بداية ريتور','بداية مفوضية'].includes(o.type):(opr()||['حدث كهرباء','شغل كهربائي','تشغيل المولد'].includes(o.type)));
  op.querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>endOpen(list[+b.dataset.end]));
 }
 function endOpen(o){
  const t=PAIR[o.type];
- if(o.type==='بداية ريتور')return modal('نهاية ريتور',num('q','كمية الريتور اللي اتشغلت (شكاير 50)')+txt('n','ملاحظات','',1),()=>{pushEvent({type:t,qty:v('#q'),note:v('#n')});toast('اتسجل ✓')});
+ if(o.type==='بداية ريتور')return retEnd(o,false);
  if(o.type==='انتهاء الحل البديل'||o.type==='حل بديل مؤقت')return modal('انتهاء الحل البديل',txt('n','الماكينة رجعت إزاي؟','',1),()=>{pushEvent({type:t,mach:o.mach,note:v('#n')});toast('اتسجل ✓')});
  pushEvent({type:t,mach:o.mach});toast('اتسجل: '+t);renderOpen();
 }
+/* ---------- ♻ الريتور: سحب من مخزن الريتور للتشغيل (بيتخصم على طول) ---------- */
+const RTT=()=>D.retTypes||['رقيق 25','رقيق 50','غليظ 25','غليظ 50','مفوضية 25','مفوضية 50'];
+const retQ=(st,t)=>(((D.retBal||{})[st]||{})[t])||0;
+function retGrid(pre,st,showBal){return `<div class="wide" id="${pre}_g" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${RTT().map(t=>`<label style="margin:0">${t}${showBal?` <small style="color:var(--mute)" data-rb="${t}">(موجود ${retQ(st,t)})</small>`:''}<input type="number" inputmode="numeric" min="0" data-ri="${t}" placeholder="0"></label>`).join('')}</div>`}
+const retItems=pre=>{const o={};document.querySelectorAll(`#${pre}_g [data-ri]`).forEach(i=>{const q=+i.value||0;if(q>0)o[i.dataset.ri]=q});return o};
+const ret50=it=>Object.keys(it).reduce((a,t)=>a+it[t]*(/25$/.test(t)?25:50)/50,0);
+function retLocal(st,it,sign){D.retBal=D.retBal||{};const B=D.retBal[st]=D.retBal[st]||{};Object.keys(it).forEach(t=>B[t]=(B[t]||0)+sign*it[t]);LS.set('init',D)}
+function retStart(only){const S=D.retStores||['مخزن الريتور'],E=D.retEntries||['من عند الهافالي','قبل الليزر'],st=D.state||{};
+ modal(only?'♻ المصنع هيشتغل ريتور بس (من غير بادي)':'♻ بداية ريتور مع الإنتاج',(only?`<p class="note wide">الحالة هتبقى «شغال ريتور بس» عند الكل، والطاقة حوالي ${+(D.retOnlyPct??40)}%.</p>`:'')+chips('rs','من أنهي مخزن ريتور؟',S,S[0])+chips('re','بيدخل الخط منين؟',E,E[0])+`<div class="wide lbl" style="margin-top:6px">كام شكارة اتسحبت؟ (بتتخصم من المخزن على طول)</div>`+retGrid('rq',S[0],1)+txt('n','ملاحظات (اختياري)','',1),()=>{
+  const sto=v('#rs'),it=retItems('rq');if(!sto)return 'اختار المخزن';if(!Object.keys(it).length)return 'اكتب عدد الشكاير اللي اتسحبت';
+  const ts=NOW(),sum=Object.keys(it).map(t=>t+': '+it[t]).join('، ');
+  if(only){if(st.line!=='ينتج')pushEvent({type:'رجوع الإنتاج',ts});pushEvent({type:'طاقة مخفضة',mach:'ريتور بس',cause:'ريتور بدون بادي',note:sto,ts:ts+1})}
+  pushEvent({type:'بداية ريتور',effect:only?'ريتور بس':'مع الإنتاج',cause:v('#re'),mach:sto,note:sum+(v('#n')?' — '+v('#n'):''),ts:ts+2});
+  pushAction('retMove',{kind:'سحب للتشغيل',store:sto,items:it,note:(only?'ريتور بس':'مع الإنتاج')+' — '+v('#re')},'سحب ريتور');retLocal(sto,it,-1);D.retUsedShift=(+D.retUsedShift||0)+ret50(it);renderOpen()},only?'♻ ابدأ':'تسجيل');
+ $('#modal').addEventListener('click',()=>setTimeout(()=>{const sto=v('#rs');document.querySelectorAll('[data-rb]').forEach(x=>x.textContent='(موجود '+retQ(sto,x.dataset.rb)+')')},0))}
+/* نهاية الريتور: سحب زيادة لو فيه، ولو كان ريتور بس يكتب اللي طلع عشان نسبة الفاقد */
+function retEnd(o,back){const S=D.retStores||['مخزن الريتور'],only=back||(o&&o.effect==='ريتور بس'),st0=(o&&o.mach&&S.indexOf(o.mach)>=0)?o.mach:S[0];
+ modal(back?'🌾 البادي رجع — نهاية الريتور بس':'♻ نهاية الريتور',`<details class="wide"><summary style="cursor:pointer;font-weight:700">➕ اتسحب ريتور زيادة؟</summary>${chips('rs2','من أنهي مخزن؟',S,st0)}${retGrid('rx',st0,1)}</details>`+(only?`<div class="wide lbl" style="margin-top:8px">اللي طلع من الريتور (اختياري — عشان نسبة الفاقد)</div>${retGrid('ro','',0)}`:'')+txt('n','ملاحظات','',1),()=>{
+  const ts=NOW(),ex=retItems('rx'),out=only?retItems('ro'):{},sto=v('#rs2')||st0;
+  if(Object.keys(ex).length){pushAction('retMove',{kind:'سحب للتشغيل',store:sto,items:ex,note:'سحب زيادة'},'سحب ريتور');retLocal(sto,ex,-1);D.retUsedShift=(+D.retUsedShift||0)+ret50(ex)}
+  if(o||!back)pushEvent({type:'نهاية ريتور',mach:o?o.mach||'':'',qty:Object.keys(out).length?ret50(out):'',note:(Object.keys(out).length?'طلع: '+Object.keys(out).map(t=>t+' '+out[t]).join('، '):'')+(v('#n')?' — '+v('#n'):''),ts});
+  if(back){const s=D.state||{};(s.open||[]).filter(x=>x.type==='طاقة مخفضة'&&x.mach==='ريتور بس').forEach(()=>pushEvent({type:'رجوع الطاقة الكاملة',mach:'ريتور بس',note:'البادي رجع',ts:ts+1}))}
+  renderOpen();toast('اتسجل ✓')},'تسجيل');
+ $('#modal').addEventListener('click',()=>setTimeout(()=>{const sto=v('#rs2');if(sto)document.querySelectorAll('#rx_g [data-rb]').forEach(x=>x.textContent='(موجود '+retQ(sto,x.dataset.rb)+')')},0))}
 const OPA={
  start(){pushEvent({type:'تشغيل الخط'});toast('اتسجل وقت التشغيل ✓');renderOpen()},
  first(){pushEvent({type:'أول أرز في الخزان'});toast('اتسجل وصول أول أرز ✓');renderOpen()},
@@ -1014,7 +1054,9 @@ const OPA={
   if(ef==='طاقة مخفضة'&&st.line==='ينتج')pushEvent({type:'طاقة مخفضة',mach:'',cause:/انقطاع/.test(c)?'انقطاع كهرباء':'تذبذب جهد',note:c,ts:ts+1});
   renderOpen()})},
  work(){modal('🔧 تشغيل بحل بديل مؤقت',stagesHtml()+chips('c','السبب',['انتظار قطعة غيار','جاري الإصلاح','أخرى'])+chips('ef','الأثر',EFFECTS,'طاقة مخفضة')+txt('n','الحل المؤقت (مثلاً: شغالين 2 ديكتاس بدل 3)','',1),()=>{if(!v('#m_mach'))return 'اختار الماكينة العطلانة';if(!v('#n'))return 'اكتب الحل المؤقت';pushEvent({type:'حل بديل مؤقت',mach:v('#m_mach'),cause:v('#c'),effect:v('#ef'),note:v('#n')});renderOpen()});wireMach()},
- retour(){modal('♻ بداية ريتور',chips('ef','النوع',['بوقف المصنع','مع الإنتاج'])+chips('c','نقطة الدخول',['من عند الهافالي','قبل الليزر'])+txt('n','السبب / ملاحظات','',1),()=>{pushEvent({type:'بداية ريتور',effect:v('#ef'),cause:v('#c'),note:v('#n')});renderOpen()})},
+ retour(){retStart(false)},
+ retonly(){retStart(true)},
+ retback(){const s=D.state||{},o=(s.open||[]).find(x=>x.type==='بداية ريتور');retEnd(o,true)},
  muf(){const on=(D.state.open||[]).some(o=>o.type==='بداية مفوضية');if(on)return toast('المفوضية شغالة فعلاً — قفلها من فوق');modal('🟡 بداية مفوضية',chips('c','السبب',['حبة صفرا','شكل الأرز','طلبية الدولة','أخرى'])+txt('n','نسبة فتح البوابة تقريباً','',1),()=>{pushEvent({type:'بداية مفوضية',cause:v('#c'),note:v('#n')});renderOpen()})},
  gen(){if((D.state.open||[]).some(o=>o.type==='تشغيل المولد'))return toast('المولد شغال فعلاً — اقفله من فوق');modal('🔋 تشغيل المولد',chips('c','السبب',['انقطاع الكهرباء','تذبذب الجهد','تجربة / صيانة'])+txt('n','ملاحظات','',1),()=>{pushEvent({type:'تشغيل المولد',cause:v('#c'),note:v('#n')});renderOpen()})},
  meter(){const L=D.lastMeter;modal('🔢 قراءة عداد الكهرباء',`<p class="note wide">اكتب الرقم اللي على العداد (ك.و.س). أحسن وقت: أول الوردية وآخرها.${L?`<br>آخر قراءة: <b>${fx(L.v,0)}</b> — ${esc(L.by||'')} · ${ago(L.at)}`:''}</p>`+num('mv','قراءة العداد'),()=>{const x=+v('#mv');if(!(x>0))return 'اكتب القراءة';if(L&&x<L.v&&!window.confirm('القراءة أقل من آخر قراءة ('+L.v+'). العداد اتغير أو اتصفّر؟'))return false;pushEvent({type:'عداد كهرباء',qty:x});D.lastMeter={at:NOW(),v:x,by:NAME};toast('اتسجلت قراءة العداد ✓');mtrLine();todo()},'حفظ')},
@@ -1030,11 +1072,12 @@ const OPA={
   document.querySelector('.chips[data-for="pm"]').addEventListener('pick',fill);fill()},
  end(){
   const g=(id,l)=>num(id,l);
-  modal('📋 إنتاج آخر الوردية (بالشكاير)',`<p class="note wide">اكتب عدد الشكاير. الحسابات بتطلع لوحدها عند المدير.</p>`+((D.assistants&&D.assistants.length)?chips('as','مشغل 2 / 3',D.assistants,D.assistants[0]):txt('as','مشغل 2 / 3ل','',1))+g('r25','رقيق — شكارة 25')+g('r50','رقيق — شكارة 50')+g('g25','غليظ — شكارة 25')+g('g50','غليظ — شكارة 50')+g('m25','منه مفوضية — 25')+g('m50','منه مفوضية — 50')+chips('msrc','المفوضية اتعبت في',['شكاير الغليظ','شكاير مفوضية خاصة'],'شكاير الغليظ')+g('ret50','ريتور مجنّب — 50')+g('kh50','خولي — 50')+g('nt50','خولي نتوير — 50')+g('rb50','رباص — 50')+g('used50','ريتور اتشغل من المجنّب — 50')+txt('n','ملاحظات','',1),()=>{
-   const d={assistant:v('#as'),note:v('#n'),mufSrc:/خاصة/.test(v('#msrc'))?'خاصة':'غليظ'};['r25','r50','g25','g50','m25','m50','ret50','kh50','nt50','rb50','used50'].forEach(k=>d[k]=v('#'+k));
+  modal('📋 إنتاج آخر الوردية (بالشكاير)',`<p class="note wide">اكتب عدد الشكاير. الحسابات بتطلع لوحدها عند المدير.</p>`+((D.assistants&&D.assistants.length)?chips('as','مشغل 2 / 3',D.assistants,D.assistants[0]):txt('as','مشغل 2 / 3ل','',1))+g('r25','رقيق — شكارة 25')+g('r50','رقيق — شكارة 50')+g('g25','غليظ — شكارة 25')+g('g50','غليظ — شكارة 50')+g('m25','منه مفوضية — 25')+g('m50','منه مفوضية — 50')+chips('msrc','المفوضية اتعبت في',['شكاير الغليظ','شكاير مفوضية خاصة'],'شكاير الغليظ')+`<div class="wide" style="margin-top:6px;padding:8px;border:1px dashed #b26a00;border-radius:12px"><div class="lbl">♻ ريتور مجنّب لإعادة التشغيل (بيتحسب في إنتاجك ويدخل مخزن الريتور)</div>${chips('rss','اتحط فين؟',D.retStores||['مخزن الريتور'],(D.retStores||['مخزن الريتور'])[0])}${retGrid('rset','',0)}</div>`+g('kh50','خولي — 50')+g('nt50','خولي نتوير — 50')+g('rb50','رباص — 50')+num('used50','♻ ريتور اتشغل في ورديتك (مكافئ شكارة 50) — بيتملى لوحده من السحب')+txt('n','ملاحظات','',1),()=>{
+   const d={assistant:v('#as'),note:v('#n'),mufSrc:/خاصة/.test(v('#msrc'))?'خاصة':'غليظ'};['r25','r50','g25','g50','m25','m50','kh50','nt50','rb50','used50'].forEach(k=>d[k]=v('#'+k));
+   const rset=retItems('rset');d.ret50=Math.round(ret50(rset)*100)/100;if(Object.keys(rset).length){d.retSet={store:v('#rss'),items:rset};retLocal(v('#rss'),rset,1)}
    if(!['r25','r50','g25','g50','rb50'].some(k=>+d[k]>0))return 'اكتب الإنتاج الأول';
    pushAction('shiftEnd',d,'إنتاج الوردية');D.lastShiftEnd={at:NOW()};
-  },'حفظ')}
+  },'حفظ');if($('#used50')&&+D.retUsedShift)$('#used50').value=Math.round(+D.retUsedShift*100)/100}
 };
 
 /* ---------- رابط الكهربائي ---------- */
@@ -1148,17 +1191,35 @@ function paddyView(){
 
 /* ---------- تبويبات المخزون: البادي (المدير + مسؤول البادي) والأبيض (المدير + مسؤول الإنتاج) ---------- */
 const VTAB={};
-function viewTabs(l1,l2){return `<div class="tabs" id="vtb" style="margin-bottom:8px"><button type="button" data-vt="main">${l1}</button><button type="button" data-vt="stk">${l2}</button></div><div id="vstk"></div>`}
-function wireViewTabs(kind){const ap=$('#app'),f=()=>{const on=VTAB[ROLE]==='stk',bx=$('#vstk');if(!bx)return;[...ap.children].forEach(c=>{if(c.id!=='vtb'&&c.id!=='vstk')c.style.display=on?'none':''});bx.style.display=on?'':'none';document.querySelectorAll('[data-vt]').forEach(b=>b.classList.toggle('on',(b.dataset.vt==='stk')===on));if(on)stockTab(kind,bx)};
+function viewTabs(l1,l2){window.__vtl=[l1,l2];return `<div id="vstk"></div>`}
+function wireViewTabs(kind){const ap=$('#app'),L=window.__vtl||['الشغل','المخزون'],ic=x=>(x.match(/^\S+/)||[''])[0],tx=x=>x.replace(/^\S+\s*/,'');if(!$('#bnav'))ap.insertAdjacentHTML('beforeend',`<nav id="bnav"><button type="button" data-vt="main"><span>${ic(L[0])}</span>${tx(L[0])}</button><button type="button" data-vt="stk"><span>${ic(L[1])}</span>${tx(L[1])}</button></nav>`);document.body.classList.add('hasnav');
+ const f=()=>{const on=VTAB[ROLE]==='stk',bx=$('#vstk');if(!bx)return;[...ap.children].forEach(c=>{if(c.id!=='bnav'&&c.id!=='vstk')c.style.display=on?'none':''});bx.style.display=on?'':'none';document.querySelectorAll('[data-vt]').forEach(b=>b.classList.toggle('on',(b.dataset.vt==='stk')===on));if(on)stockTab(kind,bx)};
  document.querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{VTAB[ROLE]=b.dataset.vt;f();window.scrollTo({top:0})});f()}
 const STK={pad:{k:'today'},white:{k:'today'}};
-function stockTab(kind,box){if(!box)return;const S=STK[kind],t0=today(),[f,t]=S.k==='today'?[t0,t0]:S.k==='week'?[addD(t0,-6),t0]:S.k==='month'?[t0.slice(0,8)+'01',t0]:S.k==='all'?['','']:[S.f||t0,S.t||t0];
+function stockTab(kind,box){if(!box)return;(window.__stkBox=window.__stkBox||{})[kind]=box;const S=STK[kind],t0=today(),[f,t]=S.k==='today'?[t0,t0]:S.k==='week'?[addD(t0,-6),t0]:S.k==='month'?[t0.slice(0,8)+'01',t0]:S.k==='all'?['','']:[S.f||t0,S.t||t0];
  box.innerHTML=`<div class="card"><h2>${kind==='pad'?'🌾 مخزون البادي':'🍚 مخزون الأبيض'}</h2><div class="chips">${[['today','النهارده'],['week','آخر 7 أيام'],['month','الشهر ده'],['all','من الأول'],['custom','من / إلى']].map(([k,l])=>`<button type="button" class="chipb ${S.k===k?'on':''}" data-sk="${k}">${l}</button>`).join('')}</div>
   ${S.k==='custom'?`<div class="form" style="margin-top:6px"><label>من<input type="date" id="skf_${kind}" value="${f}"></label><label>إلى<input type="date" id="skt_${kind}" value="${t}"></label><button type="button" class="btn wide" id="skgo_${kind}">اعرض</button></div>`:''}
   <p class="note" style="margin:6px 0 0">الرصيد دايمًا لحد دلوقتي · الداخل والمسحوب: <b>${f?(f===t?'يوم '+f:'من '+f+' لـ '+t):'من أول التسجيل'}</b></p></div><div class="skb"><div class="card">جاري التحميل…</div></div>`;
  box.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{S.k=b.dataset.sk;stockTab(kind,box)});
  const g=$('#skgo_'+kind);if(g)g.onclick=()=>{S.f=v('#skf_'+kind);S.t=v('#skt_'+kind);stockTab(kind,box)};
- call('stockView',{kind,from:f,to:t}).then(r=>{const b=box.querySelector('.skb');if(b)b.innerHTML=kind==='pad'?padStockHtml(r):whiteStockHtml(r)}).catch(e=>{const b=box.querySelector('.skb');if(b)b.innerHTML=`<div class="card note warn">${e.net?'مفيش اتصال — افتح التبويب تاني لما النت يرجع':esc(e.message)}</div>`})}
+ call('stockView',{kind,from:f,to:t}).then(r=>{const b=box.querySelector('.skb');if(b){b.innerHTML=kind==='pad'?padStockHtml(r):whiteStockHtml(r);wireStockBtns(r)}}).catch(e=>{const b=box.querySelector('.skb');if(b)b.innerHTML=`<div class="card note warn">${e.net?'مفيش اتصال — افتح التبويب تاني لما النت يرجع':esc(e.message)}</div>`})}
+/* ♻ مخزن الريتور جوه تبويب مخزون الأبيض */
+function retStockHtml(R,can){if(!R)return '';const T=R.types||RTT(),kg=t=>(/25$/.test(t)?25:50),P=R.per||{},B=R.bal||{},ST=R.stores||[];
+ const cards=ST.map(st=>{const b=B[st]||{},p=P[st]||{},tot=T.reduce((a,t)=>a+(b[t]||0)*kg(t),0);
+  return `<details class="card" open><summary style="cursor:pointer"><b style="font-size:17px">♻ ${esc(st)}</b> — الرصيد <b class="${tot<0?'bad':''}">${tn(tot/1000)} طن</b></summary>${tbl(['الصنف','الرصيد','اتجنب','مرتجع','اتسحب','تعديل'],T.map(t=>{const x=p[t]||{},q=b[t]||0;return [t,{h:`<b class="${q<0?'bad':''}">${fx(q,0)}</b>`},x.set?fx(x.set,0):'',x.ret?fx(x.ret,0):'',x.use?fx(x.use,0):'',x.adj?(x.adj>0?'+':'')+fx(x.adj,0):'']}))}</details>`}).join('');
+ const mv=R.moves||[];
+ return `<div class="card" style="border:2px solid #b26a00"><h2>♻ مخزن الريتور اللي هيتعاد تشغيله <small>(شكارة)</small></h2><p class="note" style="margin:0">اتجنب من الإنتاج + مرتجع − اتسحب للتشغيل ± تعديل. الأعمدة غير الرصيد للفترة اللي فوق.</p>${can?`<div class="btns" style="margin-top:8px"><button type="button" class="btn" data-ra="زيادة">➕ زيادة</button><button type="button" class="btn" data-ra="نقص">➖ نقص</button><button type="button" class="btn" data-ra="نقل">🔀 نقل</button><button type="button" class="btn ghost" data-ra="جرد">📝 جرد</button></div>`:''}</div>${cards}
+ ${mv.length?`<div class="card"><h2>♻ حركة الريتور في الفترة</h2>${tbl(['اليوم','الوقت','الحركة','المخزن','الصنف','العدد','ملاحظة','سجّله'],mv.map(x=>[x.d,x.tm,x.kind,x.store+(x.to?' ← '+x.to:''),x.type,fx(x.qty,0),x.note,x.by+(x.role?' ('+x.role+')':'')]))}</div>`:''}`}
+function wireStockBtns(r){const box=(window.__stkBox||{}).white,again=()=>setTimeout(()=>{if(box&&box.isConnected)stockTab('white',box)},2500);
+ if($('#wadj'))$('#wadj').onclick=()=>modal('➕➖ تعديل مخزن الأبيض',chips('wk','نوع التعديل',['زيادة','نقص'],'زيادة')+`<div class="wide" id="wq_g" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${RETT.map(t=>`<label style="margin:0">${t} <small style="color:var(--mute)">(${fx(((r.bal||{})[t])||0,0)})</small><input type="number" inputmode="numeric" min="0" data-ri="${t}" placeholder="0"></label>`).join('')}</div>`+txt('wn','السبب (لازم)','',1),()=>{
+   const it=retItems('wq');if(!Object.keys(it).length)return 'اكتب العدد لصنف واحد على الأقل';if(!v('#wn').trim())return 'اكتب السبب';
+   pushAction('whiteAdj',{kind:v('#wk'),items:it,note:v('#wn')},'تعديل مخزن الأبيض');again()},'💾 حفظ');
+ document.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{const k=b.dataset.ra,S=(r.ret&&r.ret.stores)||D.retStores||['مخزن الريتور'],RB=(r.ret&&r.ret.bal)||{};
+  modal('♻ '+k+(k==='جرد'?' مخزن الريتور':' في مخزن الريتور'),chips('xs',k==='نقل'?'من مخزن':'المخزن',S,S[0])+(k==='نقل'?chips('xt','إلى مخزن',S,S[1]||''):'')+(k==='جرد'?'<p class="note wide">اكتب العدد الموجود فعلًا للأصناف اللي جردتها بس — الباقي ما يتغيرش.</p>':'')+`<div class="wide" id="xq_g" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${RTT().map(t=>`<label style="margin:0">${t} <small style="color:var(--mute)" data-xb="${t}">(${fx(((RB[S[0]]||{})[t])||0,0)})</small><input type="number" inputmode="numeric" min="0" data-ri="${t}" placeholder="${k==='جرد'?'—':'0'}"></label>`).join('')}</div>`+txt('xn','السبب (لازم)','',1),()=>{
+   const it={};document.querySelectorAll('#xq_g [data-ri]').forEach(i=>{if(k==='جرد'?i.value!=='':+i.value>0)it[i.dataset.ri]=+i.value||0});
+   if(!Object.keys(it).length)return 'اكتب العدد لصنف واحد على الأقل';if(!v('#xn').trim())return 'اكتب السبب';if(k==='نقل'&&(!v('#xt')||v('#xt')===v('#xs')))return 'اختار مخزن تاني تنقل له';
+   pushAction('retMove',{kind:k,store:v('#xs'),to:k==='نقل'?v('#xt'):'',items:it,note:v('#xn')},'حركة ريتور');again()},'💾 حفظ');
+  $('#modal').addEventListener('click',()=>setTimeout(()=>{const st=v('#xs');document.querySelectorAll('[data-xb]').forEach(x=>x.textContent='('+fx(((RB[st]||{})[x.dataset.xb])||0,0)+')')},0))})}
 const tn=x=>fx(x,2);
 function padStockHtml(r){const P=r.parts||[],W=(D.warehouses||[]).map(w=>w.name),by={};
  P.forEach(x=>{const w=String(x.wh).split(' / ')[0];(by[w]=by[w]||[]).push(x)});Object.keys(by).forEach(w=>{if(W.indexOf(w)<0)W.push(w)});
@@ -1172,8 +1233,8 @@ function padStockHtml(r){const P=r.parts||[],W=(D.warehouses||[]).map(w=>w.name)
 function whiteStockHtml(r){const T=r.types||[],B=r.bal||{},PE=r.per||{},LC=r.lastCount||{},kg=t=>(/25$/.test(t)?25:50),ton=(t,q)=>q*kg(t)/1000,sm=f=>T.reduce((a,t)=>a+f(t),0);
  const tot=`<div class="card" style="border:2px solid #1565c0"><h2>الإجمالي</h2><div class="kpis">${K2(fx(sm(t=>B[t]||0),0),'الرصيد دلوقتي (شكارة)')}${K2(tn(sm(t=>ton(t,B[t]||0))),'الرصيد دلوقتي (طن)')}${K2(tn(sm(t=>ton(t,(PE[t]||{}).prod||0))),'إنتاج في الفترة (طن)')}${K2(tn(sm(t=>ton(t,(PE[t]||{}).out||0))),'طالع في الفترة (طن)')}</div></div>`;
  const tb=`<div class="card"><h2>حسب الصنف <small>(شكارة)</small></h2>${tbl(['الصنف','الرصيد','طن','إنتاج','مرتجع','طالع','آخر جرد'],T.map(t=>{const p=PE[t]||{},b=B[t]||0,l=LC[t];return [t,{h:`<b class="${b<0?'bad':''}">${fx(b,0)}</b>`},tn(ton(t,b)),p.prod?fx(p.prod,0):'',p.ret?fx(p.ret,0):'',p.out?fx(p.out,0):'',l?fx(l.qty,0)+' — '+String(new Date(l.at).toISOString()).slice(5,10):'']}))}<p class="note">الرصيد = الإنتاج + المرتجع − الطالع، ولو اتعمل جرد بيبدأ منه.</p></div>`;
- const mv=r.moves||[];
- return tot+tb+`<div class="card"><h2>الحركة في الفترة</h2>${mv.length?tbl(['اليوم','الوقت','الحركة','الصنف','العدد','لمين / ملاحظة','سجّله'],mv.map(x=>[x.d,x.tm,x.kind,x.type||'كل الأصناف',fx(x.qty,0),x.to,x.by])):'<p class="note">مفيش حركة في الفترة دي.</p>'}</div>`}
+ const mv=r.moves||[],can=ROLE==='prod'||ROLE==='master';
+ return tot+(can?`<div class="card" style="padding:10px"><button type="button" class="btn wide" id="wadj" style="width:100%;min-height:48px">➕➖ زيادة أو نقص في مخزن الأبيض</button><p class="note" style="margin:6px 0 0">بيتسجل باسمك وبيوصل للمدير.</p></div>`:'')+tb+retStockHtml(r.ret,can)+`<div class="card"><h2>الحركة في الفترة</h2>${mv.length?tbl(['اليوم','الوقت','الحركة','الصنف','العدد','لمين / ملاحظة','سجّله'],mv.map(x=>[x.d,x.tm,x.kind,x.type||'كل الأصناف',fx(x.qty,0),x.to,x.by])):'<p class="note">مفيش حركة في الفترة دي.</p>'}</div>`}
 
 /* ---------- تقرير البادي: تختار جزء/أجزاء/مخازن/الكل ← الطن والعربيات ومتوسط الرطوبة ---------- */
 let PSEL={parts:[],kind:'دخول مخزن'};
@@ -1364,10 +1425,12 @@ function liveLines(s){
 const PLANC=['صلاة الجمعة','عطلة رسمية / عيد','صيانة دورية','صيانة شاملة','انتهاء الحملة / مفيش بادي'];
 const planActive=()=>{const p=D&&D.plan;return p&&NOW()>=p.from&&NOW()<p.to?p:null};
 const partOpen=s=>(s.open||[]).filter(o=>o.type==='طاقة مخفضة'||o.type==='حل بديل مؤقت');
+const retOnly=s=>(s.open||[]).some(o=>o.type==='طاقة مخفضة'&&o.mach==='ريتور بس');
 function classify(s){
  const c=s.stopCause||'';
  if((s.line==='متوقف'||s.line==='واقف'||s.line==='بدون إنتاج')&&(PLANC.includes(c)||planActive()))return{k:'توقف مخطط — '+(PLANC.includes(c)?c:planActive().why),sub:'مش وقت ضايع',cls:'plan'};
  if(s.line==='ينتج'){const part=partOpen(s),ms=(s.open||[]).filter(o=>o.type==='وقفة ماكينة'),pw=(s.open||[]).find(o=>o.type==='حدث كهرباء');
+  if(retOnly(s))return{k:'♻ المصنع شغال ريتور بس (من غير بادي)',sub:'≈ '+(+(D.retOnlyPct??40))+'% من الطاقة',cls:'yel',items:part};
   if(part.length)return{k:'المصنع شغال جزئي',sub:'≈ '+(100-Math.min(100,part.reduce((a,o)=>{const ms=String(o.mach||'').split(' + ').filter(Boolean);return a+(ms.length?ms.reduce((s2,k)=>s2+mfx(k).pct,0):(D.partialPct||50))},0)))+'% من الطاقة — '+part.map(o=>o.mach||o.cause||o.type).join('، '),cls:'yel',items:part};
   if(pw)return{k:'المصنع شغال — مع تذبذب كهرباء',sub:pw.cause,cls:'yel',items:[pw]};
   return{k:'المصنع شغال طبيعي',sub:ms.length?'ماكينة واقفة من غير تأثير: '+ms.map(o=>o.mach).join('، '):'',cls:'run',items:ms}}
@@ -1555,6 +1618,9 @@ function renderLV(){const bar=$('#lvbar');if(!bar||!$('#live'))return;
  if(sig!==LVSIG){LVSIG=sig;bar.innerHTML=`<div class="tabs mlv">${T.map(([k,i,l])=>`<button type="button" data-lv="${k}" class="${P.lv===k?'on':''}"><span>${i}</span>${l}${C[k]?`<em class="bdg">${C[k]}</em>`:''}</button>`).join('')}</div>`;
   bar.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{P.lv=b.dataset.lv;renderLV();window.scrollTo({top:bar.offsetTop-70,behavior:'smooth'})})}
  const t=P.lv;document.querySelectorAll('#live section[data-lv]').forEach(x=>x.hidden=x.dataset.lv!==t);
+ if(!$('#bnav')&&ROLE==='master'){$('#app').insertAdjacentHTML('beforeend',`<nav id="bnav">${[['now','🟢','الآن'],['todo','✅','عليك دلوقتي'],['pst','📦','المخازن'],['rep','📊','التقارير']].map(([k,i,l])=>`<button type="button" data-mnv="${k}"><span>${i}</span>${l}</button>`).join('')}</nav>`);document.body.classList.add('hasnav');
+  document.querySelectorAll('[data-mnv]').forEach(b=>b.onclick=()=>{P.lv=b.dataset.mnv;renderLV();const br=$('#lvbar');window.scrollTo({top:b.dataset.mnv==='now'?0:(br?br.offsetTop-70:0),behavior:'smooth'})})}
+ document.querySelectorAll('[data-mnv]').forEach(b=>b.classList.toggle('on',b.dataset.mnv===t||(b.dataset.mnv==='pst'&&t==='wst')));
  const mn=$('#live .mnow');if(mn)mn.hidden=t==='rep'||t==='abs'||t==='pst'||t==='wst';if($('#absbox'))$('#absbox').hidden=t!=='abs';
  [['pst','pad'],['wst','white']].forEach(([k,kd])=>{const x=$('#'+k+'box');if(!x)return;x.hidden=t!==k;if(t!==k)x.dataset.k='';else if(x.dataset.k!=='1'){x.dataset.k='1';stockTab(kd,x)}});if($('#repwrap'))$('#repwrap').hidden=t!=='rep';
  renderLook()}
@@ -1668,16 +1734,30 @@ function mfxAdmin(b){const F=JSON.parse(JSON.stringify(D.machFx||{})),M=D.mach||
    call('setSettings',{vals:{mach_fx:JSON.stringify(out)}}).then(()=>{D.machFx=out;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
  draw()}
 /* ---------- الإدارة: مواعيد التسليم آخر الوردية + صور الحاسي ---------- */
-function handAdmin(b){const HB=Object.assign({op:60,asst:60,elec:60,fore:60},D.handBefore||{}),HP=Object.assign({hasiIn:'opt',hasiOut:'opt'},D.handPhoto||{});
+function handAdmin(b){const HB=Object.assign({op:60,asst:60,elec:60,fore:60},D.handBefore||{}),HP=Object.assign({hasiIn:'opt',hasiOut:'opt'},D.handPhoto||{});let EM=D.earlyMins??120;
  const RR=[['op','🔧 المشغل','إنتاج آخر الوردية والتسليم'],['asst','🧑‍🔧 مشغل 2/3','تسليم عدة المصنع'],['elec','⚡ الكهربائي','قراءة العداد آخر الوردية'],['fore','👷 رئيس العمال','تسليم المصنع نضيف + تسليم الحاسي']],PM=[['req','📷 إجباري'],['opt','اختياري'],['off','🚫 من غير صورة']];
  const draw=()=>{b.innerHTML=`<div class="card"><h2>🔁 التسليم آخر الوردية</h2><p class="note">التسليم بيظهر في «عليك دلوقتي» قبل نهاية الوردية بالدقايق دي، وبيبقى أحمر في آخر 15 دقيقة.</p><div class="form">${RR.map(([k,l,d])=>`<label>${l}<small style="display:block;color:var(--mute)">${d}</small><input type="number" inputmode="numeric" min="0" data-hb="${k}" value="${HB[k]}"></label>`).join('')}</div></div>
+  <div class="card"><h2>✋ تسجيلات بداية الوردية</h2><p class="note">لو حد سجّل «وصلت» أو «استلمت» باسمه على رابطه قبل ورديته بالدقايق دي، بتتحسب لورديته هو وما تتسألش تاني. تسليم اللي قبله ما يتحسبش عليه لأنه باسم حد تاني.</p><div class="form"><label>قبل الوردية بكام دقيقة<input type="number" inputmode="numeric" min="0" id="erm" value="${EM}"></label></div></div>
   <div class="card"><h2>🌾 صورة الحاسي</h2>${[['hasiIn','📥 استلام الحاسي'],['hasiOut','📤 تسليم الحاسي']].map(([k,l])=>`<div class="lbl" style="margin-top:8px">${l}</div><div class="chips">${PM.map(([m,t])=>`<button type="button" class="chipb ${HP[k]===m?'on':''}" data-hp="${k}|${m}">${t}</button>`).join('')}</div>`).join('')}</div>
   <button type="button" class="btn" id="hbsv" style="width:100%">💾 حفظ</button>`;
-  b.querySelectorAll('[data-hp]').forEach(x=>x.onclick=()=>{b.querySelectorAll('[data-hb]').forEach(i=>HB[i.dataset.hb]=Math.max(0,+i.value||0));const[k,m]=x.dataset.hp.split('|');HP[k]=m;draw()});
+  b.querySelectorAll('[data-hp]').forEach(x=>x.onclick=()=>{b.querySelectorAll('[data-hb]').forEach(i=>HB[i.dataset.hb]=Math.max(0,+i.value||0));EM=Math.max(0,+v('#erm')||0);const[k,m]=x.dataset.hp.split('|');HP[k]=m;draw()});
   $('#hbsv').onclick=()=>{b.querySelectorAll('[data-hb]').forEach(i=>HB[i.dataset.hb]=Math.max(0,+i.value||0));
-   call('setSettings',{vals:{hand_before:Object.keys(HB).map(k=>k+':'+HB[k]).join(','),hand_photo:JSON.stringify(HP)}}).then(()=>{D.handBefore=HB;D.handPhoto=HP;toast('اتحفظ ✓ — هيوصل لكل الشاشات خلال ثواني')}).catch(e=>toast(e.message))}};
+   EM=Math.max(0,Math.round(+v('#erm')||0));call('setSettings',{vals:{hand_before:Object.keys(HB).map(k=>k+':'+HB[k]).join(','),hand_photo:JSON.stringify(HP),early_mins:EM}}).then(()=>{D.handBefore=HB;D.handPhoto=HP;D.earlyMins=EM;toast('اتحفظ ✓ — هيوصل لكل الشاشات خلال ثواني')}).catch(e=>toast(e.message))}};
  draw()}
 /* ---------- الإدارة: مخازن البادي وأجزائها + التستات + الخانات الإجبارية ---------- */
+/* ---------- الإدارة: الريتور — مخازنه وأماكن دخوله ونسبة الطاقة وهو شغال ريتور بس ---------- */
+function retAdmin(b){let S=(D.retStores||['مخزن الريتور']).slice(),E=(D.retEntries||['من عند الهافالي','قبل الليزر']).slice(),P=+(D.retOnlyPct??40);
+ const list=(arr,id,ph)=>`${arr.map((x,i)=>`<div style="display:flex;gap:6px;margin-bottom:6px"><input data-${id}="${i}" value="${esc(x)}" style="flex:1"><button type="button" class="btn ghost" data-${id}x="${i}">🗑</button></div>`).join('')}<button type="button" class="btn ghost" id="${id}add" style="width:100%">➕ ${ph}</button>`;
+ const read=()=>{S=[...b.querySelectorAll('[data-rs]')].map(i=>i.value.trim()).filter(String);E=[...b.querySelectorAll('[data-re]')].map(i=>i.value.trim()).filter(String);P=Math.max(0,Math.min(100,+v('#rop')||0))};
+ const draw=()=>{b.innerHTML=`<div class="card"><h2>♻ مخازن الريتور</h2><p class="note">الأماكن اللي الريتور اللي هيتعاد تشغيله بيتخزن فيها. لو غيّرت اسم، الرصيد القديم بيفضل باسمه القديم.</p>${list(S,'rs','زوّد مخزن')}</div>
+  <div class="card"><h2>➡ أماكن دخول الريتور للخط</h2>${list(E,'re','زوّد مكان')}</div>
+  <div class="card"><h2>⚙ المصنع شغال ريتور بس</h2><div class="form"><label>طاقة المصنع وهو شغال ريتور من غير بادي (%)<input type="number" id="rop" min="0" max="100" inputmode="numeric" value="${P}"></label></div><p class="note">الباقي من الطاقة بيتحسب طاقة ضايعة في التقارير زي الطاقة المخفضة.</p></div>
+  <button type="button" class="btn" id="rsv" style="width:100%">💾 حفظ</button>`;
+  b.querySelectorAll('[data-rsx]').forEach(x=>x.onclick=()=>{read();S.splice(+x.dataset.rsx,1);draw()});b.querySelectorAll('[data-rex]').forEach(x=>x.onclick=()=>{read();E.splice(+x.dataset.rex,1);draw()});
+  $('#rsadd').onclick=()=>{read();S.push('');draw()};$('#readd').onclick=()=>{read();E.push('');draw()};
+  $('#rsv').onclick=()=>{read();if(!S.length)return toast('لازم مخزن ريتور واحد على الأقل');if(S.some(x=>/,/.test(x))||E.some(x=>/,/.test(x)))return toast('الأسامي من غير فاصلة');
+   call('setSettings',{vals:{ret_stores:S.join(','),ret_entries:E.join(','),ret_only_pct:P}}).then(()=>{D.retStores=S;D.retEntries=E;D.retOnlyPct=P;toast('اتحفظ ✓');draw()}).catch(e=>toast(e.message))}};
+ draw()}
 function padAdmin(b){const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.parts,pn:JSON.parse(JSON.stringify(((D.whParts||{})[w.name])||[]))}));let TN=D.padTests||4,TM=D.padTestsMin??2,XN=D.padExt??2,XM=D.padExtMin??1,RQ=(D.padReq||[]).slice();
  const OPT=[['supplier','المورّد'],['variety','الصنف'],['ticket','رقم كارت البسكول'],['truck','رقم العربية'],['yellow','الحبة الصفرا'],['imp','الشوائب']];
  const sync=()=>{b.querySelectorAll('[data-wn]').forEach(i=>W[+i.dataset.wn].name=i.value.trim());b.querySelectorAll('[data-wp]').forEach(i=>W[+i.dataset.wp].parts=Math.max(1,Math.round(+i.value||1)));b.querySelectorAll('[data-pn]').forEach(i=>{const[a,k,f]=i.dataset.pn.split('|');const w=W[+a];w.pn=w.pn||[];w.pn[+k]=w.pn[+k]||{};w.pn[+k][f]=f==='n'?i.value.trim():(i.value===''?'':+i.value)});if($('#pt_n')){TN=Math.max(1,Math.round(+v('#pt_n')||4));TM=Math.max(0,Math.min(TN,Math.round(+v('#pt_m')||0)));XN=Math.max(0,Math.round(+v('#px_n')||0));XM=Math.max(0,Math.min(XN,Math.round(+v('#px_m')||0)))}};
@@ -1697,7 +1777,7 @@ function padAdmin(b){const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.par
    call('setSettings',{vals:{warehouses:ok.map(w=>w.name+':'+w.parts).join(','),wh_parts:JSON.stringify(WP),pad_tests:TN,pad_tests_min:TM,pad_ext:XN,pad_ext_min:XM,pad_req:RQ.join(',')}}).then(()=>{D.warehouses=ok.map(w=>({name:w.name,parts:w.parts}));D.whParts=WP;D.padTests=TN;D.padTestsMin=TM;D.padExt=XN;D.padExtMin=XM;D.padReq=RQ;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
  draw()}
 /* ---------- الإدارة الكاملة ---------- */
-const AS=[['work','🧭 الشغل والتنسيق',0],['mfx','⚙️ تأثير الماكينات',0],['hand','🔁 الاستلام والتسليم',0],['pad','🌾 البادي والمخازن',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
+const AS=[['work','🧭 الشغل والتنسيق',0],['mfx','⚙️ تأثير الماكينات',0],['hand','🔁 الاستلام والتسليم',0],['pad','🌾 البادي والمخازن',0],['ret','♻ الريتور',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
 let AD={sheet:'links',data:null,q:''};
 function adminTab(){
  return `<div class="card"><h2>⚙️ الإدارة الكاملة</h2><p class="note">من هنا تعدّل أو تحذف أي حاجة من غير ما تفتح الشيت. كل تعديل بيتسجل في «سجل التعديلات». السجلات بتتعرض للفترة اللي فوق.</p>
@@ -1707,6 +1787,7 @@ async function adminLoad(){
  if(AD.sheet==='mfx'){mfxAdmin(b);return}
  if(AD.sheet==='hand'){handAdmin(b);return}
  if(AD.sheet==='pad'){padAdmin(b);return}
+ if(AD.sheet==='ret'){retAdmin(b);return}
  if(AD.sheet==='work'){b.innerHTML='<div class="card">جاري التحميل…</div>';let S0;try{S0=(await call('adminGet',{sheet:'الإعدادات'})).rows.reduce((o,r)=>(o[r.v[0]]=r.v[1],o),{})}catch(e){b.innerHTML=`<div class="card note warn">${esc(e.message)}</div>`;return}
   const RR=[['op','🔧 المشغل'],['asst','🧑‍🔧 مشغل 2/3'],['elec','⚡ الكهربائي'],['fore','👷 رئيس العمال'],['prod','📦 الإنتاج'],['paddy','🌾 البادي']];
   let AR=String(S0.arrive_roles||'op,asst,elec,fore,prod,paddy').split(',').map(x=>x.trim()).filter(Boolean);const TG={};String(S0.task_gap||'op:5,asst:5,elec:5,fore:5').split(',').forEach(p=>{const[a,b2]=p.split(':');if(a)TG[a.trim()]=+b2||0});
@@ -2239,7 +2320,7 @@ start();flush2();
 /* باقي الروابط: بيسأل كل 5 ثواني «فيه جديد؟» — ولو حد سجّل حاجة الشاشة كلها بتتحدث (من غير ما تبوّظ اللي بيكتبه) */
 if(ROLE!=='master'&&ROLE!=='view'){let wbusy=0,wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
  const typing=()=>{const a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
- const wref=()=>call('init',{}).then(d=>{const changed=JSON.stringify([d.state,d.ctrl,d.lastChecks,d.absent])!==JSON.stringify([D&&D.state,D&&D.ctrl,D&&D.lastChecks,D&&D.absent]);D=d;LS.set('init',D);wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
+ const wref=()=>call('init',{}).then(d=>{const changed=JSON.stringify([d.state,d.ctrl,d.lastChecks,d.absent])!==JSON.stringify([D&&D.state,D&&D.ctrl,D&&D.lastChecks,D&&D.absent]);D=mergeLocal(d,D);LS.set('init',D);wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
    if($('#lf'))return;if(!$('#modal').innerHTML&&!typing()&&!queue.length&&!other.length){const y=window.scrollY;if(changed||Date.now()-(window.__wfull||0)>120000){window.__wfull=Date.now();renderRole();window.scrollTo(0,y)}else{renderOpen();if(ROLE==='elec'){renderWatch();renderRounds('er');renderRounds('pm')}}}else renderOpen();
    if(OPR||ROLE==='fore')showWarnings();showNudges()}).catch(()=>{UPD.ok=0});
  setInterval(()=>{if(wbusy||!PIN||!D||document.visibilityState!=='visible'||$('#lf'))return;wbusy=1;
