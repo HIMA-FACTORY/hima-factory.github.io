@@ -1018,22 +1018,16 @@ const retItems=pre=>{const o={};document.querySelectorAll(`#${pre}_g [data-ri]`)
 const ret50=it=>Object.keys(it).reduce((a,t)=>a+it[t]*(/25$/.test(t)?25:50)/50,0);
 function retLocal(st,it,sign){D.retBal=D.retBal||{};const B=D.retBal[st]=D.retBal[st]||{};Object.keys(it).forEach(t=>B[t]=(B[t]||0)+sign*it[t]);LS.set('init',D)}
 function retStart(only){const S=D.retStores||['مخزن الريتور'],E=D.retEntries||['من عند الهافالي','قبل الليزر'],st=D.state||{};
- modal(only?'♻ المصنع هيشتغل ريتور بس (من غير بادي)':'♻ بداية ريتور مع الإنتاج',(only?`<p class="note wide">الحالة هتبقى «شغال ريتور بس» عند الكل، والطاقة حوالي ${+(D.retOnlyPct??40)}%.</p>`:'')+chips('rs','من أنهي مخزن ريتور؟',S,S[0])+chips('re','بيدخل الخط منين؟',E,E[0])+`<div class="wide lbl" style="margin-top:6px">كام شكارة اتسحبت؟ (بتتخصم من المخزن على طول)</div>`+retGrid('rq',S[0],1)+txt('n','ملاحظات (اختياري)','',1),()=>{
-  const sto=v('#rs'),it=retItems('rq');if(!sto)return 'اختار المخزن';if(!Object.keys(it).length)return 'اكتب عدد الشكاير اللي اتسحبت';
-  const ts=NOW(),sum=Object.keys(it).map(t=>t+': '+it[t]).join('، ');
+ modal(only?'♻ المصنع هيشتغل ريتور بس (من غير بادي)':'♻ بداية ريتور مع الإنتاج',(only?`<p class="note wide">الحالة هتبقى «شغال ريتور بس» عند الكل، والطاقة حوالي ${+(D.retOnlyPct??40)}%.</p>`:'')+chips('rs','من أنهي مخزن ريتور؟',S,S[0])+chips('re','بيدخل الخط منين؟',E,E[0])+`<p class="note wide" style="margin:4px 0 0">عدد الشكاير اللي اتشغلت بتكتبه آخر الوردية في «📋 إنتاج آخر الوردية».</p>`+txt('n','ملاحظات (اختياري)','',1),()=>{
+  const sto=v('#rs');if(!sto)return 'اختار المخزن';
+  const ts=NOW(),sum='';
   if(only){if(st.line!=='ينتج')pushEvent({type:'رجوع الإنتاج',ts});pushEvent({type:'طاقة مخفضة',mach:'ريتور بس',cause:'ريتور بدون بادي',note:sto,ts:ts+1})}
-  pushEvent({type:'بداية ريتور',effect:only?'ريتور بس':'مع الإنتاج',cause:v('#re'),mach:sto,note:sum+(v('#n')?' — '+v('#n'):''),ts:ts+2});
-  pushAction('retMove',{kind:'سحب للتشغيل',store:sto,items:it,note:(only?'ريتور بس':'مع الإنتاج')+' — '+v('#re')},'سحب ريتور');retLocal(sto,it,-1);D.retUsedShift=(+D.retUsedShift||0)+ret50(it);renderOpen()},only?'♻ ابدأ':'تسجيل');
- $('#modal').addEventListener('click',()=>setTimeout(()=>{const sto=v('#rs');document.querySelectorAll('[data-rb]').forEach(x=>x.textContent='(موجود '+retQ(sto,x.dataset.rb)+')')},0))}
-/* نهاية الريتور: سحب زيادة لو فيه، ولو كان ريتور بس يكتب اللي طلع عشان نسبة الفاقد */
-function retEnd(o,back){const S=D.retStores||['مخزن الريتور'],only=back||(o&&o.effect==='ريتور بس'),st0=(o&&o.mach&&S.indexOf(o.mach)>=0)?o.mach:S[0];
- modal(back?'🌾 البادي رجع — نهاية الريتور بس':'♻ نهاية الريتور',`<details class="wide"><summary style="cursor:pointer;font-weight:700">➕ اتسحب ريتور زيادة؟</summary>${chips('rs2','من أنهي مخزن؟',S,st0)}${retGrid('rx',st0,1)}</details>`+(only?`<div class="wide lbl" style="margin-top:8px">اللي طلع من الريتور (اختياري — عشان نسبة الفاقد)</div>${retGrid('ro','',0)}`:'')+txt('n','ملاحظات','',1),()=>{
-  const ts=NOW(),ex=retItems('rx'),out=only?retItems('ro'):{},sto=v('#rs2')||st0;
-  if(Object.keys(ex).length){pushAction('retMove',{kind:'سحب للتشغيل',store:sto,items:ex,note:'سحب زيادة'},'سحب ريتور');retLocal(sto,ex,-1);D.retUsedShift=(+D.retUsedShift||0)+ret50(ex)}
-  if(o||!back)pushEvent({type:'نهاية ريتور',mach:o?o.mach||'':'',qty:Object.keys(out).length?ret50(out):'',note:(Object.keys(out).length?'طلع: '+Object.keys(out).map(t=>t+' '+out[t]).join('، '):'')+(v('#n')?' — '+v('#n'):''),ts});
+  pushEvent({type:'بداية ريتور',effect:only?'ريتور بس':'مع الإنتاج',cause:v('#re'),mach:sto,note:v('#n')||'',ts:ts+2});D.retStoreLast=sto;LS.set('init',D);renderOpen()},only?'♻ ابدأ':'تسجيل')}
+/* نهاية الريتور: بيقفل بس — الكمية اللي اتشغلت بتتكتب آخر الوردية في الإنتاج */
+function retEnd(o,back){modal(back?'🌾 البادي رجع — نهاية الريتور بس':'♻ نهاية الريتور',`<p class="note wide">عدد شكاير الريتور اللي اتشغلت بتكتبه آخر الوردية في «📋 إنتاج آخر الوردية».</p>`+txt('n','ملاحظات (اختياري)','',1),()=>{const ts=NOW();
+  if(o||!back)pushEvent({type:'نهاية ريتور',mach:o?o.mach||'':'',note:v('#n')||'',ts});
   if(back){const s=D.state||{};(s.open||[]).filter(x=>x.type==='طاقة مخفضة'&&x.mach==='ريتور بس').forEach(()=>pushEvent({type:'رجوع الطاقة الكاملة',mach:'ريتور بس',note:'البادي رجع',ts:ts+1}))}
-  renderOpen();toast('اتسجل ✓')},'تسجيل');
- $('#modal').addEventListener('click',()=>setTimeout(()=>{const sto=v('#rs2');if(sto)document.querySelectorAll('#rx_g [data-rb]').forEach(x=>x.textContent='(موجود '+retQ(sto,x.dataset.rb)+')')},0))}
+  renderOpen();toast('اتسجل ✓')},'تسجيل')}
 const OPA={
  start(){pushEvent({type:'تشغيل الخط'});toast('اتسجل وقت التشغيل ✓');renderOpen()},
  first(){pushEvent({type:'أول أرز في الخزان'});toast('اتسجل وصول أول أرز ✓');renderOpen()},
@@ -1072,12 +1066,13 @@ const OPA={
   document.querySelector('.chips[data-for="pm"]').addEventListener('pick',fill);fill()},
  end(){
   const g=(id,l)=>num(id,l);
-  modal('📋 إنتاج آخر الوردية (بالشكاير)',`<p class="note wide">اكتب عدد الشكاير. الحسابات بتطلع لوحدها عند المدير.</p>`+((D.assistants&&D.assistants.length)?chips('as','مشغل 2 / 3',D.assistants,D.assistants[0]):txt('as','مشغل 2 / 3ل','',1))+g('r25','رقيق — شكارة 25')+g('r50','رقيق — شكارة 50')+g('g25','غليظ — شكارة 25')+g('g50','غليظ — شكارة 50')+g('m25','منه مفوضية — 25')+g('m50','منه مفوضية — 50')+chips('msrc','المفوضية اتعبت في',['شكاير الغليظ','شكاير مفوضية خاصة'],'شكاير الغليظ')+`<div class="wide" style="margin-top:6px;padding:8px;border:1px dashed #b26a00;border-radius:12px"><div class="lbl">♻ ريتور مجنّب لإعادة التشغيل (بيتحسب في إنتاجك ويدخل مخزن الريتور)</div>${chips('rss','اتحط فين؟',D.retStores||['مخزن الريتور'],(D.retStores||['مخزن الريتور'])[0])}${retGrid('rset','',0)}</div>`+g('kh50','خولي — 50')+g('nt50','خولي نتوير — 50')+g('rb50','رباص — 50')+num('used50','♻ ريتور اتشغل في ورديتك (مكافئ شكارة 50) — بيتملى لوحده من السحب')+txt('n','ملاحظات','',1),()=>{
-   const d={assistant:v('#as'),note:v('#n'),mufSrc:/خاصة/.test(v('#msrc'))?'خاصة':'غليظ'};['r25','r50','g25','g50','m25','m50','kh50','nt50','rb50','used50'].forEach(k=>d[k]=v('#'+k));
+  modal('📋 إنتاج آخر الوردية (بالشكاير)',`<p class="note wide">اكتب عدد الشكاير. الحسابات بتطلع لوحدها عند المدير.</p>`+((D.assistants&&D.assistants.length)?chips('as','مشغل 2 / 3',D.assistants,D.assistants[0]):txt('as','مشغل 2 / 3ل','',1))+g('r25','رقيق — شكارة 25')+g('r50','رقيق — شكارة 50')+g('g25','غليظ — شكارة 25')+g('g50','غليظ — شكارة 50')+g('m25','منه مفوضية — 25')+g('m50','منه مفوضية — 50')+chips('msrc','المفوضية اتعبت في',['شكاير الغليظ','شكاير مفوضية خاصة'],'شكاير الغليظ')+`<div class="wide" style="margin-top:6px;padding:8px;border:1px dashed #b26a00;border-radius:12px"><div class="lbl">♻ ريتور مجنّب لإعادة التشغيل (بيتحسب في إنتاجك ويدخل مخزن الريتور)</div>${chips('rss','اتحط فين؟',D.retStores||['مخزن الريتور'],(D.retStores||['مخزن الريتور'])[0])}${retGrid('rset','',0)}</div>`+g('kh50','خولي — 50')+g('nt50','خولي نتوير — 50')+g('rb50','رباص — 50')+`<div class="wide" style="margin-top:6px;padding:8px;border:1px dashed #1565c0;border-radius:12px"><div class="lbl">♻ ريتور اتشغل في ورديتك (بيتخصم من مخزن الريتور)</div>${chips('rus','اتسحب من أنهي مخزن؟',D.retStores||['مخزن الريتور'],D.retStoreLast&&(D.retStores||[]).indexOf(D.retStoreLast)>=0?D.retStoreLast:(D.retStores||['مخزن الريتور'])[0])}${retGrid('ruse',D.retStoreLast||(D.retStores||['مخزن الريتور'])[0],1)}</div>`+txt('n','ملاحظات','',1),()=>{
+   const d={assistant:v('#as'),note:v('#n'),mufSrc:/خاصة/.test(v('#msrc'))?'خاصة':'غليظ'};['r25','r50','g25','g50','m25','m50','kh50','nt50','rb50'].forEach(k=>d[k]=v('#'+k));
+   const ruse=retItems('ruse');d.used50=Math.round(ret50(ruse)*100)/100;if(Object.keys(ruse).length){d.retUse={store:v('#rus'),items:ruse};retLocal(v('#rus'),ruse,-1)}
    const rset=retItems('rset');d.ret50=Math.round(ret50(rset)*100)/100;if(Object.keys(rset).length){d.retSet={store:v('#rss'),items:rset};retLocal(v('#rss'),rset,1)}
    if(!['r25','r50','g25','g50','rb50'].some(k=>+d[k]>0))return 'اكتب الإنتاج الأول';
    pushAction('shiftEnd',d,'إنتاج الوردية');D.lastShiftEnd={at:NOW()};
-  },'حفظ');if($('#used50')&&+D.retUsedShift)$('#used50').value=Math.round(+D.retUsedShift*100)/100}
+  },'حفظ');$('#modal').addEventListener('click',()=>setTimeout(()=>{const st=v('#rus');if(st)document.querySelectorAll('#ruse_g [data-rb]').forEach(x=>x.textContent='(موجود '+retQ(st,x.dataset.rb)+')')},0))}
 };
 
 /* ---------- رابط الكهربائي ---------- */
