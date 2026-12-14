@@ -399,7 +399,7 @@ async function start(){
  const C0=LS.get('init',null),P0=call('init',{});let slow=false;
  try{D=await (C0&&C0.role===ROLE?Promise.race([P0,new Promise((_,no)=>setTimeout(()=>{slow=true;no(Object.assign(new Error('slow'),{net:1}))},8000))]):P0);if(C0&&C0.role===ROLE)D=mergeLocal(D,C0);}catch(e){if(e.net){D=C0;if(!D){$('#app').innerHTML='<div class="card note warn" style="text-align:center">📴 مفيش اتصال بالإنترنت — بيحاول تاني لوحده…<br><button class="btn" style="margin-top:8px" onclick="start()">🔄 جرّب دلوقتي</button></div>';clearTimeout(window.__rt);window.__rt=setTimeout(start,10000);return}
   toast(slow?'النت بطيء — فتحت آخر بيانات محفوظة وبحدّث في الخلفية':'بدون اتصال — هتسجّل والبيانات هتتبعت لما النت يرجع');
-  if(slow&&BGINIT!==P0){BGINIT=P0;P0.then(d=>{if(BGINIT!==P0)return;D=mergeLocal(d,D);LS.set('init',D);if(!$('#modal').firstChild&&!$('#lf'))renderRole()}).catch(()=>{})}}else{if(!e.auth&&!$('#expbox'))$('#app').innerHTML=`<div class="card note warn">⚠ ${esc(e.message||'حصلت مشكلة')}<br><button class="btn" style="margin-top:8px" onclick="location.reload()">🔄 جرّب تاني</button></div>`;return}}
+  if(slow&&BGINIT!==P0){BGINIT=P0;P0.then(d=>{if(BGINIT!==P0)return;D=mergeLocal(d,D);LS.set('init',D);if(!$('#modal').firstChild&&!$('#lf'))softRender()}).catch(()=>{})}}else{if(!e.auth&&!$('#expbox'))$('#app').innerHTML=`<div class="card note warn">⚠ ${esc(e.message||'حصلت مشكلة')}<br><button class="btn" style="margin-top:8px" onclick="location.reload()">🔄 جرّب تاني</button></div>`;return}}
  LS.set('init',D);
  if(D.epoch){const q0=queue.length+other.length;queue=queue.filter(e=>e.ts>=D.epoch);other=other.filter(e=>(e.data.ts||0)>=D.epoch);LS.set('queue',queue);LS.set('queue2',other);if(q0!==queue.length+other.length)toast('اتمسحت تسجيلات قديمة من فترة التجارب')}
  if(D.names&&D.names.length&&!NAME&&ROLE!=='master'&&!VIEW)return pickName();
@@ -411,7 +411,13 @@ async function start(){
  renderRole();
  if(OPR||ROLE==='fore')setTimeout(showWarnings,500);setTimeout(showNudges,900);shiftRelogin();
 }
-function renderRole(){({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]();document.body.classList.toggle('hasnav',!!document.getElementById('bnav'))}
+/* تحديث هادي: لو اللي اتغير حاجة صغيرة، بنحدّث الحتت بتاعتها بس — والشاشة كلها ما تترسمش غير لو حاجة كبيرة اتغيرت (التحكم/الوصول) */
+const viewKey=()=>JSON.stringify([ROLE,D&&D.ctrl&&D.ctrl.holder,D&&D.asstState?1:0,typeof isHolder==='function'?isHolder():0,typeof arrivedMe==='function'?!!arrivedMe():0,D&&D.cur&&D.cur.day,D&&D.cur&&D.cur.shift]);
+const tryF=f=>{try{f()}catch(e){}};
+function softRender(){if(ROLE==='master'||ROLE==='view')return;
+ if(window.__vk!==viewKey()){const y=window.scrollY;renderRole();window.scrollTo(0,y);return}
+ [()=>renderOpen(),()=>renderChecks(),()=>renderVolt(),()=>['crew','spots','pm','er'].forEach(k=>$('#r_'+k)&&renderRounds(k)),()=>renderPower(),()=>$('#ophand')&&renderOpHand(),()=>$('#tools')&&renderTools(),()=>$('#hand_in')&&renderClean(),()=>$('#pslist')&&renderPaddySt(),()=>$('#prcv')&&renderProdRecv(),()=>$('#retl')&&renderReturns(),()=>$('#outl')&&renderOuts(),()=>$('#stk')&&renderStock(),()=>ROLE==='elec'&&renderWatch(),()=>todo()].forEach(tryF)}
+function renderRole(){({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]();window.__vk=viewKey();document.body.classList.toggle('hasnav',!!document.getElementById('bnav'))}
 function logout(msg){PIN='';NAME='';TOK='';LS.set('pin','');LS.set('name','');LS.set('tok','');LS.set('lshift','');LS.set('lsat',0);login(msg)}
 /* الموبايل المشترك: مع كل وردية جديدة (أو بعد 13 ساعة) يسأل «انت مين؟» — بعد ما يبعت اللي عليه */
 function shiftRelogin(){if(ROLE==='master'||VIEW||!PIN||!D||!D.cur||$('#lf')||$('#modal').firstChild)return;const k=D.cur.day+'|'+D.cur.shift,ls=LS.get('lshift',''),at=LS.get('lsat',0);
@@ -708,13 +714,13 @@ function bagCfg(){const box=$('#bagcfg');if(!box)return;const B=R.bags,F=B.field
 /* ---------- مخزن الشكاير الفاضية ---------- */
 let BAGS=null;
 const bagOwner=()=>D&&ROLE!=='master'&&(D.bagsOwner||'prod')===ROLE;
-function bagsCard(){return bagOwner()?`<div class="card" id="bagc"><h2>🛍 مخزن الشكاير الفاضية</h2><div id="bagb"><p class="note">جاري التحميل…</p></div></div>`:''}
+function bagsCard(){return bagOwner()?`<div class="card" id="bagc"><h2>🛍 مخزن الشكاير الفاضية</h2><div id="bagb">${window.__bagb||'<p class="note">جاري التحميل…</p>'}</div></div>`:''}
 function loadBags(){if(!$('#bagb'))return;call('bags',{}).then(L=>{BAGS=L;renderBags()}).catch(e=>{$('#bagb').innerHTML=`<p class="note warn">${esc(e.message)}</p>`})}
 function bagBtns(){return `<div class="minis" style="margin-top:8px"><button class="mini" data-bm="وارد"><span>➕</span>وارد</button><button class="mini" data-bm="صرف"><span>➖</span>صرف يدوي</button><button class="mini" data-bm="جرد"><span>📋</span>جرد</button></div>`}
 function wireBagBtns(root,after){root.querySelectorAll('[data-bm]').forEach(b=>b.onclick=()=>bagModal(b.dataset.bm,after))}
 function renderBags(){const b=$('#bagb');if(!b||!BAGS)return;
  b.innerHTML=tbl(['النوع','الرصيد'],BAGS.types.map(t=>[t.name,{h:`<b class="${t.bal<0||(t.min&&t.bal<t.min)?'bad':'good'}">${fx(t.bal,0)}</b>${t.min&&t.bal<t.min?' <small class="bad">أقل من الحد ('+t.min+')</small>':''}`}]))+bagBtns()+'<p class="note" style="margin-top:8px">الصرف للإنتاج بيتخصم لوحده من «إنتاج آخر الوردية». سجّل هنا الوارد والجرد والصرف اليدوي بس (تالف، استعمال تاني).</p>';
- wireBagBtns(b,loadBags)}
+ wireBagBtns(b,loadBags);window.__bagb=b.innerHTML}
 function bagModal(kind,after){const T=(BAGS&&BAGS.types)||D.bagTypes||[];
  modal({'وارد':'➕ وارد شكاير','صرف':'➖ صرف يدوي','جرد':'📋 جرد الشكاير'}[kind],chips('bt','نوع الشكارة',T.map(t=>t.name))+`<label>${kind==='جرد'?'العدد الموجود فعلاً':'العدد'}<input id="bq" type="number" inputmode="numeric"></label><label>التاريخ<input id="bd" type="date" value="${new Date(NOW()).toISOString().slice(0,10)}"></label>`+txt('n',kind==='صرف'?'السبب (تالف، استعمال تاني…)':'ملاحظة (اختياري)','',1),()=>{
   const t=T.find(x=>x.name===v('#bt')),q=v('#bq');if(!t)return 'اختار نوع الشكارة';if(q===''||(kind!=='جرد'&&+q<=0))return 'اكتب العدد';if(kind==='صرف'&&!v('#n'))return 'اكتب سبب الصرف';
@@ -767,7 +773,7 @@ function doCheck(c,j){
 setInterval(()=>{if($('#banner')&&!$('#modal').innerHTML)renderOpen()},30000);
 
 /* ---------- تقييمي (عرض بس) ---------- */
-function myEvalCard(){return `<details class="card"><summary style="font-weight:700;cursor:pointer">⭐ تقييمي (اضغط للعرض)</summary><div id="myev" style="margin-top:8px"><p class="note">جاري التحميل…</p></div></details>`}
+function myEvalCard(){return `<details class="card"><summary style="font-weight:700;cursor:pointer">⭐ تقييمي (اضغط للعرض)</summary><div id="myev" style="margin-top:8px">${window.__myev||'<p class="note">جاري التحميل…</p>'}</div></details>`}
 function tipOf(p){
  if(p.grade==='ممتاز')return {t:'👏 ممتاز — كمّل كده',c:'var(--g2)'};
  const w=p.weak.map(x=>x.item).join(' و');
@@ -781,7 +787,7 @@ async function loadMyEval(){
   const tiles=['day','week','period','month'].map(k=>r&&r[k]).filter(Boolean);
   box.innerHTML=`<h2>⭐ تقييمي — ${esc(NAME)}</h2>`+(tiles.length?`<div class="kpis">${tiles.map(p=>{const tp=tipOf(p);return `<div class="kpi"><span>${esc(p.label)}</span><b style="color:${tp.c}">${p.score}</b><small><b>${esc(p.grade)}</b> · ${p.shifts} وردية</small><small style="color:${tp.c};margin-top:4px">${esc(tp.t)}</small></div>`}).join('')}</div>
   ${tiles[0].weak.length?`<p class="note" style="margin-top:8px">اللي محتاج تحسّنه: ${tiles[0].weak.map(x=>esc(x.item)+' ('+x.v+'%)').join(' · ')}</p>`:''}<div class="btns" style="margin-top:8px"><button type="button" class="btn ghost" id="evwhy">❓ ليه درجتي كده؟</button><button type="button" class="btn ghost" id="evobj">✋ عندي اعتراض</button></div>`:'<p class="note">لسه مفيش تقييم. التقييم بيظهر بعد ما تشتغل وردية ويتسجل إنتاجها.</p>');
-  if($('#evwhy'))$('#evwhy').onclick=()=>evWhy(tiles);if($('#evobj'))$('#evobj').onclick=()=>evObj(tiles);
+  if($('#evwhy'))$('#evwhy').onclick=()=>evWhy(tiles);if($('#evobj'))$('#evobj').onclick=()=>evObj(tiles);window.__myev=null;
  }catch(e){box.innerHTML='<h2>⭐ تقييمي</h2><p class="note">مش متاح دلوقتي (محتاج نت).</p>'}
 }
 setInterval(()=>{if($('#myev')&&document.visibilityState==='visible')loadMyEval()},600000);
@@ -1181,16 +1187,21 @@ function paddyView(){
  /* الاختيار التلقائي: لو للجزء مدى رطوبة، التست بيتحط في الجزء بتاعه لوحده (والمسؤول يقدر يغيّره) */
  const autoP=s=>{if(!s||s.dataset.man)return;const i=document.querySelector('.mot[data-i="'+s.dataset.i+'"]'),x=+(i&&i.value),P=(D.whParts||{})[v('#wh')]||[];if(!(x>0)){s.value='';return}const k=P.findIndex(p=>p&&p.lo!==''&&p.hi!==''&&p.lo!=null&&p.hi!=null&&x>=+p.lo&&x<=+p.hi);s.value=k>=0?'جزء '+(k+1):''};$('#wh').onchange=parts;
  /* توزيع العربية على أكتر من جزء: كل تست بيتعلم بالجزء اللي نزل فيه — والوزن بيتقسم بعدد التستات، أو نسبة يدوي، أو عدد اللوادر */
- let SM='t';const tp=()=>[...document.querySelectorAll('.mot')].map(i=>({v:+i.value,p:(document.querySelector('.motp[data-i="'+i.dataset.i+'"]')||{}).value||v('#wp')})).filter(x=>x.v>0);
+ const PSP=Object.assign({mode:'free',def:'t',allow:['w','q','m','t']},D.padSplit||{}),SML={w:'⚖ وزن بين الأجزاء',q:'🧮 كمية يدوي',m:'% نسبة يدوي',t:'🔢 بعدد التستات'},SMA=PSP.mode==='fixed'?[PSP.def]:(PSP.allow||[]).filter(k=>SML[k]);if(!SMA.length)SMA.push('t');
+ let SM=SMA.includes(PSP.def)?PSP.def:SMA[0],QU='كجم';const tp=()=>[...document.querySelectorAll('.mot')].map(i=>({v:+i.value,p:(document.querySelector('.motp[data-i="'+i.dataset.i+'"]')||{}).value||v('#wp')})).filter(x=>x.v>0);
  const splits=()=>{if(kind!=='دخول مخزن')return null;const T=tp(),P=[...new Set(T.map(x=>x.p))];if(P.length<2)return null;
-  const rows=P.map(p=>({p,tests:T.filter(x=>x.p===p).map(x=>x.v),man:+((document.querySelector('[data-sm="'+p+'"]')||{}).value||0),ld:+((document.querySelector('[data-sl="'+p+'"]')||{}).value||0)}));
-  const tot=k=>rows.reduce((a,r)=>a+r[k],0);let err='';
-  rows.forEach(r=>{r.pct=SM==='m'?r.man:SM==='l'?(tot('ld')?r.ld/tot('ld')*100:0):r.tests.length/T.length*100});
-  if(SM==='m'&&Math.abs(tot('man')-100)>0.5)err='مجموع النسب لازم يبقى 100% (دلوقتي '+tot('man')+'%)';if(SM==='l'&&rows.some(r=>!(r.ld>0)))err='اكتب عدد اللوادر لكل جزء';
+  const gv=(a,p)=>{const el=document.querySelector('['+a+'="'+p+'"]');return el&&el.value!==''?+el.value:null};
+  const rows=P.map(p=>({p,tests:T.filter(x=>x.p===p).map(x=>x.v),man:+(gv('data-sm',p)||0),q:+(gv('data-sq',p)||0),wa:gv('data-sw',p)}));
+  const tot=k=>rows.reduce((a,r)=>a+r[k],0);let err='';const net=+v('#ne')||0,gross=+v('#gr')||0,tare=+v('#ta')||0;
+  if(SM==='w'){const blank=rows.filter(r=>r.wa==null);if(!gross||!tare)err='اكتب القائم والفارغ الأول';else if(blank.length>1)err='اكتب وزن العربية بعد كل جزء — سيب آخر جزء بس فاضي';
+   else{const seq=rows.map(r=>({r,w:r.wa==null?tare:r.wa})).sort((a,b)=>b.w-a.w);let prev=gross;seq.forEach(x=>{x.r.amt=prev-x.w;prev=x.w});if(seq.some(x=>x.r.amt<0)||rows.some(r=>r.wa!=null&&(r.wa>gross||r.wa<tare)))err='الأوزان مش منطقية: كل وزن لازم يكون بين القائم والفارغ';rows.forEach(r=>{r.pct=net>0?Math.max(0,r.amt||0)/net*100:0})}}
+  else if(SM==='q'){const Q=tot('q');rows.forEach(r=>r.pct=Q?r.q/Q*100:0);if(rows.some(r=>!(r.q>0)))err='اكتب الكمية لكل جزء';else if(QU==='كجم'&&net&&Math.abs(Q-net)>net*.03)err='مجموع الكميات ('+fx(Q,0)+' كجم) بعيد عن الصافي ('+fx(net,0)+' كجم) — راجع الأرقام'}
+  else rows.forEach(r=>{r.pct=SM==='m'?r.man:r.tests.length/T.length*100});
+  if(SM==='m'&&Math.abs(tot('man')-100)>0.5)err='مجموع النسب لازم يبقى 100% (دلوقتي '+tot('man')+'%)';
   return{rows,err}};
  function spl(){const b=$('#spl');if(!b)return;const S=splits();if(!S){b.hidden=true;return}b.hidden=false;const net=+v('#ne')||0;
-  b.innerHTML=`<b>🔀 العربية نزلت في ${S.rows.length} أجزاء — الوزن يتقسم إزاي؟</b><div class="chips" style="margin:6px 0">${[['t','بعدد التستات'],['m','نسبة يدوي %']].map(([k,l])=>`<button type="button" class="chipb ${SM===k?'on':''}" data-smk="${k}">${l}</button>`).join('')}</div>`+S.rows.map(r=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><b style="min-width:62px">${esc(partLbl(v('#wh'),+String(r.p).replace(/\D/g,'')))}</b><small style="flex:1">${r.tests.length} تست · رطوبة ${fx(r.tests.reduce((a,x)=>a+x,0)/r.tests.length,2)}%</small>${SM==='m'?`<input data-sm="${esc(r.p)}" type="number" inputmode="decimal" placeholder="%" style="width:70px" value="${r.man||''}">`:SM==='l'?`<input data-sl="${esc(r.p)}" type="number" inputmode="numeric" placeholder="لودر" style="width:70px" value="${r.ld||''}">`:''}<b style="min-width:80px;text-align:left">${fx(r.pct,0)}%${net?' · '+fx(net*r.pct/100/1000,2)+' ط':''}</b></div>`).join('')+(S.err?`<p class="note" style="margin:4px 0 0;color:#c62828">${S.err}</p>`:'');
-  b.querySelectorAll('[data-smk]').forEach(x=>x.onclick=()=>{SM=x.dataset.smk;spl()});b.querySelectorAll('[data-sm],[data-sl]').forEach(i=>i.onchange=spl)}
+  b.innerHTML=`<b>🔀 العربية نزلت في ${S.rows.length} أجزاء — الوزن يتقسم إزاي؟</b>${SMA.length>1?`<div class="chips" style="margin:6px 0">${SMA.map(k=>`<button type="button" class="chipb ${SM===k?'on':''}" data-smk="${k}">${SML[k]}</button>`).join('')}</div>`:`<p class="note" style="margin:4px 0">الطريقة اللي المدير محددها: <b>${SML[SM]}</b></p>`}${SM==='w'?'<p class="note" style="margin:2px 0">اكتب وزن العربية على الميزان بعد ما فرّغت في كل جزء. آخر جزء سيبه فاضي (بياخد لحد الفارغ).</p>':SM==='q'?`<div class="chips" style="margin:2px 0">${['كجم','جوال'].map(u=>`<button type="button" class="chipb ${QU===u?'on':''}" data-qu="${u}">${u}</button>`).join('')}</div>`:''}`+S.rows.map(r=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><b style="min-width:62px">${esc(partLbl(v('#wh'),+String(r.p).replace(/\D/g,'')))}</b><small style="flex:1">${r.tests.length} تست · رطوبة ${fx(r.tests.reduce((a,x)=>a+x,0)/r.tests.length,2)}%</small>${SM==='m'?`<input data-sm="${esc(r.p)}" type="number" inputmode="decimal" placeholder="%" style="width:70px" value="${r.man||''}">`:SM==='q'?`<input data-sq="${esc(r.p)}" type="number" inputmode="decimal" placeholder="${QU}" style="width:80px" value="${r.q||''}">`:SM==='w'?`<input data-sw="${esc(r.p)}" type="number" inputmode="numeric" placeholder="وزن بعده" style="width:90px" value="${r.wa??''}">`:''}<b style="min-width:80px;text-align:left">${fx(r.pct,0)}%${net?' · '+fx(net*r.pct/100/1000,2)+' ط':''}</b></div>`).join('')+(S.err?`<p class="note" style="margin:4px 0 0;color:#c62828">${S.err}</p>`:'');
+  b.querySelectorAll('[data-smk]').forEach(x=>x.onclick=()=>{SM=x.dataset.smk;spl()});b.querySelectorAll('[data-qu]').forEach(x=>x.onclick=()=>{QU=x.dataset.qu;spl()});b.querySelectorAll('[data-sm],[data-sq],[data-sw]').forEach(i=>i.onchange=spl)}
  document.querySelectorAll('.motp').forEach(s=>s.onchange=()=>{s.dataset.man=1;spl()});$('#wp').onchange=spl;parts();vis();
  document.querySelectorAll('#kt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#kt button').forEach(x=>x.classList.toggle('on',x===b));kind=b.dataset.k;vis()});
  const calc=()=>{const g=+v('#gr'),t=+v('#ta');if(g&&t&&g>t)$('#ne').value=g-t;spl()};$('#gr').oninput=calc;$('#ta').oninput=calc;
@@ -1201,7 +1212,7 @@ function paddyView(){
  $('#pf').onsubmit=e=>{e.preventDefault();const m=$('#pm');m.hidden=false;
   const d={kind,wh:kind==='مباشر للمصنع'?'':v('#wh')+' / '+v('#wp'),supplier:v('#sup'),variety:v('#var'),ticket:v('#tk'),truck:v('#tr'),gross:v('#gr'),tare:v('#ta'),net:v('#ne'),moist:avg(),tests:tests(),ext:exts(),yellow:v('#ye'),imp:v('#im'),note:v('#no')};
   if(!(+d.gross>0)||!(+d.tare>0))return m.textContent='اكتب الوزن القائم والفارغ';if(!(+d.net>0))return m.textContent='الصافي لازم يكون أكبر من صفر';if(d.tests.length<TMIN)return m.textContent='اكتب '+TMIN+' تستات رطوبة على الأقل';if(d.ext.length<XMIN)return m.textContent='اكتب '+XMIN+' تست استخلاص على الأقل';
-  const SP=splits();if(SP){if(SP.err)return m.textContent=SP.err;d.splits=SP.rows.map(r=>({wh:v('#wh')+' / '+r.p,pct:Math.round(r.pct*100)/100,tests:r.tests,ld:r.ld||''}));d.split_m={t:'بعدد التستات',m:'نسبة يدوي'}[SM];d.wh=d.splits[0].wh}
+  const SP=splits();if(SP){if(SP.err)return m.textContent=SP.err;d.splits=SP.rows.map(r=>({wh:v('#wh')+' / '+r.p,pct:Math.round(r.pct*100)/100,tests:r.tests,ld:r.ld||''}));d.split_m={t:'بعدد التستات',m:'نسبة يدوي',q:'كمية يدوي ('+QU+')',w:'وزن بين الأجزاء'}[SM];d.wh=d.splits[0].wh}
   const io=kind!=='خروج للمصنع',RN2={supplier:['المورّد',io],variety:['الصنف',io],ticket:['رقم الكارت',1],truck:['رقم العربية',1],yellow:['الحبة الصفرا',io],imp:['الشوائب',io]},miss=RQ.find(k=>RN2[k]&&RN2[k][1]&&String(d[k]||'').trim()==='');if(miss)return m.textContent='اكتب '+RN2[miss][0];
   pushAction('paddy',d,'الحمولة');m.textContent=navigator.onLine?'اتحفظ ✓':'اتحفظ في الموبايل — هيتبعت لما النت يرجع';$('#pf').reset();$('#moavg').hidden=true;if($('#exavg'))$('#exavg').hidden=true;SM='t';parts()};
  const rec=()=>{$('#rec').innerHTML=D.recent&&D.recent.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المخزن</th><th>المورّد</th><th>طن</th><th>رطوبة</th></tr>${D.recent.map(r=>`<tr><td>${esc(r[1]).slice(0,10)} ${esc(r[2]).slice(-5)}</td><td>${esc(r[3])}</td><td>${esc(whLbl(r[4]))}</td><td>${esc(r[5])}</td><td class="n">${fx(r[11]/1000,2)}</td><td class="n">${esc(r[12])}</td></tr>`).join('')}</table>`:'<p class="note">لسه مفيش حمولات.</p>'};
@@ -1223,7 +1234,8 @@ function stockTab(kind,box){if(!box)return;(window.__stkBox=window.__stkBox||{})
   <p class="note" style="margin:6px 0 0">الرصيد دايمًا لحد دلوقتي · الداخل والمسحوب: <b>${f?(f===t?'يوم '+f:'من '+f+' لـ '+t):'من أول التسجيل'}</b></p></div><div class="skb"><div class="card">جاري التحميل…</div></div>`;
  box.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{S.k=b.dataset.sk;stockTab(kind,box)});
  const g=$('#skgo_'+kind);if(g)g.onclick=()=>{S.f=v('#skf_'+kind);S.t=v('#skt_'+kind);stockTab(kind,box)};
- call('stockView',{kind,from:f,to:t}).then(r=>{const b=box.querySelector('.skb');if(b){b.innerHTML=kind==='pad'?padStockHtml(r):whiteStockHtml(r);wireStockBtns(r)}}).catch(e=>{const b=box.querySelector('.skb');if(b)b.innerHTML=`<div class="card note warn">${e.net?'مفيش اتصال — افتح التبويب تاني لما النت يرجع':esc(e.message)}</div>`})}
+ const ck=kind+'|'+f+'|'+t;window.__skc=window.__skc||{};if(window.__skc[ck]){const b=box.querySelector('.skb');if(b){b.innerHTML=window.__skc[ck].h;tryF(()=>wireStockBtns(window.__skc[ck].r))}}
+ call('stockView',{kind,from:f,to:t}).then(r=>{const b=box.querySelector('.skb'),h=kind==='pad'?padStockHtml(r):whiteStockHtml(r);window.__skc[ck]={h,r};if(b){b.innerHTML=h;wireStockBtns(r)}}).catch(e=>{const b=box.querySelector('.skb');if(b)b.innerHTML=`<div class="card note warn">${e.net?'مفيش اتصال — افتح التبويب تاني لما النت يرجع':esc(e.message)}</div>`})}
 /* ♻ مخزن الريتور جوه تبويب مخزون الأبيض */
 function retStockHtml(R,can){if(!R)return '';const T=R.types||RTT(),kg=t=>(/25$/.test(t)?25:50),P=R.per||{},B=R.bal||{},ST=R.stores||[];
  const cards=ST.map(st=>{const b=B[st]||{},p=P[st]||{},tot=T.reduce((a,t)=>a+(b[t]||0)*kg(t),0);
@@ -1804,7 +1816,7 @@ function retAdmin(b){let S=(D.retStores||['مخزن الريتور']).slice(),E=
   $('#rsv').onclick=()=>{read();if(!S.length)return toast('لازم مخزن ريتور واحد على الأقل');if(S.some(x=>/,/.test(x))||E.some(x=>/,/.test(x)))return toast('الأسامي من غير فاصلة');
    call('setSettings',{vals:{ret_stores:S.join(','),ret_entries:E.join(','),ret_only_pct:P}}).then(()=>{D.retStores=S;D.retEntries=E;D.retOnlyPct=P;toast('اتحفظ ✓');draw()}).catch(e=>toast(e.message))}};
  draw()}
-function padAdmin(b){const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.parts,pn:JSON.parse(JSON.stringify(((D.whParts||{})[w.name])||[]))}));let TN=D.padTests||4,TM=D.padTestsMin??2,XN=D.padExt??2,XM=D.padExtMin??1,RQ=(D.padReq||[]).slice();
+function padAdmin(b){const PSL={w:'⚖ وزن بين الأجزاء',q:'🧮 كمية يدوي',m:'% نسبة يدوي',t:'🔢 بعدد التستات'},PS=Object.assign({mode:'free',def:'t',allow:['w','q','m','t']},JSON.parse(JSON.stringify(D.padSplit||{})));const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.parts,pn:JSON.parse(JSON.stringify(((D.whParts||{})[w.name])||[]))}));let TN=D.padTests||4,TM=D.padTestsMin??2,XN=D.padExt??2,XM=D.padExtMin??1,RQ=(D.padReq||[]).slice();
  const OPT=[['supplier','المورّد'],['variety','الصنف'],['ticket','رقم كارت البسكول'],['truck','رقم العربية'],['yellow','الحبة الصفرا'],['imp','الشوائب']];
  const sync=()=>{b.querySelectorAll('[data-wn]').forEach(i=>W[+i.dataset.wn].name=i.value.trim());b.querySelectorAll('[data-wp]').forEach(i=>W[+i.dataset.wp].parts=Math.max(1,Math.round(+i.value||1)));b.querySelectorAll('[data-pn]').forEach(i=>{const[a,k,f]=i.dataset.pn.split('|');const w=W[+a];w.pn=w.pn||[];w.pn[+k]=w.pn[+k]||{};w.pn[+k][f]=f==='n'?i.value.trim():(i.value===''?'':+i.value)});if($('#pt_n')){TN=Math.max(1,Math.round(+v('#pt_n')||4));TM=Math.max(0,Math.min(TN,Math.round(+v('#pt_m')||0)));XN=Math.max(0,Math.round(+v('#px_n')||0));XM=Math.max(0,Math.min(XN,Math.round(+v('#px_m')||0)))}};
  const draw=()=>{b.innerHTML=`<div class="card"><h2>🏚 مخازن البادي وأجزاؤها</h2><p class="note">زوّد أو قلّل المخازن وعدد أجزاء كل مخزن. لو غيّرت اسم مخزن، الحمولات القديمة بتفضل باسمه القديم.</p>
@@ -1813,14 +1825,21 @@ function padAdmin(b){const W=(D.warehouses||[]).map(w=>({name:w.name,parts:w.par
   <div class="card"><h2>💧 تستات الرطوبة</h2><div class="form"><label>عدد خانات التستات لكل عربية<input id="pt_n" type="number" inputmode="numeric" min="1" value="${TN}"></label><label>أقل عدد إجباري<input id="pt_m" type="number" inputmode="numeric" min="0" value="${TM}"></label></div><p class="note">المسؤول بيملا اللي على قد العربية (مثلًا 2 للصغيرة و4 للكبيرة)، والبرنامج بيحسب المتوسط لوحده.</p></div>
   <div class="card"><h2>🌾 تستات الاستخلاص</h2><div class="form"><label>عدد خانات الاستخلاص لكل عربية<input id="px_n" type="number" inputmode="numeric" min="0" value="${XN}"></label><label>أقل عدد إجباري<input id="px_m" type="number" inputmode="numeric" min="0" value="${XM}"></label></div><p class="note">0 خانات = الاستخلاص مش بيظهر خالص.</p></div>
   <div class="card"><h2>✅ الخانات الإجبارية</h2><p class="note">القائم والفارغ والصافي والتستات إجباري دايمًا. علّم على أي خانة تانية عاوزها إجبارية:</p><div class="chips">${OPT.map(([k,l])=>`<button type="button" class="chipb ${RQ.includes(k)?'on':''}" data-rq="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card"><h2>🔀 توزيع وزن العربية على الأجزاء</h2><p class="note">لما العربية تنزل في أكتر من جزء، الوزن يتقسم إزاي؟</p>
+   <div class="lbl">مين يحدد الطريقة؟</div><div class="chips">${[['free','مسؤول البادي يختار'],['fixed','أنا أحددها']].map(([k,l])=>`<button type="button" class="chipb ${PS.mode===k?'on':''}" data-psm="${k}">${l}</button>`).join('')}</div>
+   ${PS.mode==='free'?`<div class="lbl" style="margin-top:8px">الطرق اللي يقدر يختار منها</div><div class="chips">${['w','q','m','t'].map(k=>`<button type="button" class="chipb ${PS.allow.includes(k)?'on':''}" data-psa="${k}">${PSL[k]}</button>`).join('')}</div>`:''}
+   <div class="lbl" style="margin-top:8px">${PS.mode==='fixed'?'الطريقة اللي هيشتغل بيها':'اللي بتظهر متعلّمة أول ما يفتح'}</div><div class="chips">${(PS.mode==='fixed'?['w','q','m','t']:PS.allow).map(k=>`<button type="button" class="chipb ${PS.def===k?'on':''}" data-psd="${k}">${PSL[k]}</button>`).join('')}</div></div>
   <button type="button" class="btn" id="padsv" style="width:100%">💾 حفظ</button>`;
+  b.querySelectorAll('[data-psm]').forEach(x=>x.onclick=()=>{sync();PS.mode=x.dataset.psm;if(PS.mode==='fixed'||!PS.allow.includes(PS.def))PS.def=PS.mode==='fixed'?PS.def:(PS.allow[0]||'t');draw()});
+  b.querySelectorAll('[data-psa]').forEach(x=>x.onclick=()=>{sync();const k=x.dataset.psa;if(PS.allow.includes(k)){if(PS.allow.length>1)PS.allow=PS.allow.filter(a=>a!==k)}else PS.allow.push(k);if(!PS.allow.includes(PS.def))PS.def=PS.allow[0];draw()});
+  b.querySelectorAll('[data-psd]').forEach(x=>x.onclick=()=>{sync();PS.def=x.dataset.psd;draw()});
   b.querySelectorAll('[data-wd]').forEach(x=>x.onclick=()=>{sync();W.splice(+x.dataset.wd,1);draw()});
   $('#wadd').onclick=()=>{sync();W.push({name:'مخزن جديد',parts:4,pn:[]});draw()};
   b.querySelectorAll('[data-wp]').forEach(i=>i.onchange=()=>{sync();draw()});
   b.querySelectorAll('[data-rq]').forEach(x=>x.onclick=()=>{sync();const k=x.dataset.rq;RQ=RQ.includes(k)?RQ.filter(y=>y!==k):RQ.concat(k);draw()});
   $('#padsv').onclick=()=>{sync();const ok=W.filter(w=>w.name);if(!ok.length)return toast('لازم مخزن واحد على الأقل');if(ok.some(w=>/[:,]/.test(w.name)))return toast('اسم المخزن مايكونش فيه : أو ,');
    const WP={};ok.forEach(w=>{const a=(w.pn||[]).slice(0,w.parts).map(p=>({n:(p&&p.n)||'',lo:p&&p.lo!==undefined?p.lo:'',hi:p&&p.hi!==undefined?p.hi:''}));if(a.some(p=>p.n||p.lo!==''||p.hi!==''))WP[w.name]=a});
-   call('setSettings',{vals:{warehouses:ok.map(w=>w.name+':'+w.parts).join(','),wh_parts:JSON.stringify(WP),pad_tests:TN,pad_tests_min:TM,pad_ext:XN,pad_ext_min:XM,pad_req:RQ.join(',')}}).then(()=>{D.warehouses=ok.map(w=>({name:w.name,parts:w.parts}));D.whParts=WP;D.padTests=TN;D.padTestsMin=TM;D.padExt=XN;D.padExtMin=XM;D.padReq=RQ;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
+   call('setSettings',{vals:{warehouses:ok.map(w=>w.name+':'+w.parts).join(','),wh_parts:JSON.stringify(WP),pad_tests:TN,pad_tests_min:TM,pad_ext:XN,pad_ext_min:XM,pad_req:RQ.join(','),pad_split:JSON.stringify(PS)}}).then(()=>{D.padSplit=PS;D.warehouses=ok.map(w=>({name:w.name,parts:w.parts}));D.whParts=WP;D.padTests=TN;D.padTestsMin=TM;D.padExt=XN;D.padExtMin=XM;D.padReq=RQ;toast('اتحفظ ✓')}).catch(e=>toast(e.message))}};
  draw()}
 /* ---------- الإدارة الكاملة ---------- */
 const AS=[['work','🧭 الشغل والتنسيق',0],['mfx','⚙️ تأثير الماكينات',0],['hand','🔁 الاستلام والتسليم',0],['pad','🌾 البادي والمخازن',0],['ret','♻ الريتور',0],['tim','⏱ أوقات المتابعة',0],['links','🔗 الروابط',0],['upins','🔐 الأرقام والإيقاف',0],['lic','🔑 الصلاحية',0],['names','👥 الأسماء',0],['qf','⚡ اختيارات الأعطال',0],['timers','⏱ أوقات المتابعة',0],['plan','📅 التوقف المخطط',0],['volt','🔌 الجهد ونقاط الكهربائي',0],['crew','👷 الأقسام والنظافة والعدة',0],['الأحداث','الأحداث والفحوصات',1],['إنتاج الورديات','إنتاج الورديات',1],['حركة البادي','حركة البادي',1],['القطع المستهلكة','الرولات والطامات',1],['الأسعار','الأسعار',1],['التعديلات','التعديلات الفنية',1],['الإعدادات','الإعدادات',0],['الماكينات','الماكينات',0],['مخزون القطع','مخزون القطع',0],['سجل الإدارة','سجل التعديلات',0],['pins','كلمات السر',0],['reset','🔄 ريستارت',0]];
@@ -2364,11 +2383,12 @@ async function snap(){
   const u=c.toDataURL('image/png');$('#modal').innerHTML=`<div class="modal"><div><h3>صورة التقرير</h3><p class="note">اضغط مطوّل على الصورة واحفظها أو شاركها على الواتساب.</p><img src="${u}" style="width:100%;border:1px solid var(--line)"><button class="btn ghost" style="margin-top:10px;width:100%" onclick="document.getElementById('modal').innerHTML=''">قفل</button></div></div>`})
 }
 start();flush2();
+['touchstart','pointerdown','scroll'].forEach(e=>window.addEventListener(e,()=>{window.__touch=Date.now()},{passive:true}));
 /* باقي الروابط: بيسأل كل 5 ثواني «فيه جديد؟» — ولو حد سجّل حاجة الشاشة كلها بتتحدث (من غير ما تبوّظ اللي بيكتبه) */
 if(ROLE!=='master'&&ROLE!=='view'){let wbusy=0,wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
  const typing=()=>{const a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
  const wref=()=>call('init',{}).then(d=>{const changed=JSON.stringify([d.state,d.ctrl,d.lastChecks,d.absent])!==JSON.stringify([D&&D.state,D&&D.ctrl,D&&D.lastChecks,D&&D.absent]);D=mergeLocal(d,D);LS.set('init',D);wlast=Date.now();UPD.at=Date.now();UPD.ok=1;
-   if($('#lf'))return;if(!$('#modal').innerHTML&&!typing()&&!queue.length&&!other.length){const y=window.scrollY;if(changed||Date.now()-(window.__wfull||0)>120000){window.__wfull=Date.now();renderRole();window.scrollTo(0,y)}else{renderOpen();if(ROLE==='elec'){renderWatch();renderRounds('er');renderRounds('pm')}}}else renderOpen();
+   if($('#lf'))return;if(!$('#modal').innerHTML&&!typing()&&Date.now()-(window.__touch||0)>4000)softRender();else tryF(()=>renderOpen());
    if(OPR||ROLE==='fore')showWarnings();showNudges()}).catch(()=>{UPD.ok=0});
  setInterval(()=>{if(wbusy||!PIN||!D||document.visibilityState!=='visible'||$('#lf'))return;wbusy=1;
   call('ver',{}).then(vv=>{UPD.ok=1;UPD.seen=Date.now();if(String(vv)!==String(D.ver)||Date.now()-wlast>30000)return wref()}).catch(()=>{UPD.ok=0}).then(()=>{wbusy=0})},5000);
