@@ -2656,7 +2656,7 @@ function render(){
  if(P.tab==='eval')evalWire(L);
  if($('#branpct'))$('#branpct').onclick=branModal;
  if(P.tab==='bags'){BAGS=R.bags;wireBagBtns($('#rep'),()=>load());bagCfg()}
- if(P.tab==='admin'){$('#ash').onclick=e=>{const b=e.target.closest('.chipb');if(!b)return;AD.sheet=b.dataset.s;AD.q='';$('#ash').querySelectorAll('.chipb').forEach(x=>x.classList.toggle('on',x===b));adminLoad()};adminLoad()}
+ if(P.tab==='admin'){$('#ash').onclick=e=>{const b=e.target.closest('.chipb');if(!b)return;AD.sheet=b.dataset.s;AD.q='';$('#ash').querySelectorAll('.chipb').forEach(x=>x.classList.toggle('on',x===b));adminLoad();setTimeout(()=>{const e=$('#abody');if(e)window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-80,behavior:'smooth'})},250)};adminLoad()}
  if(VIEW)$('#rep').querySelectorAll('[data-bm],#evm,#evc,#bagcfg').forEach(x=>(x.closest('details')||x).remove());
  if(TT){document.querySelectorAll('.cause').forEach(tr=>tr.onclick=()=>{const r=TT.rows[+tr.dataset.c];openCause=r.k;$('#cdet').innerHTML=causeDetail(r);$('#cdet').scrollIntoView({behavior:'smooth'})});const keep=TT.rows.find(r=>r.k===openCause);if(keep)$('#cdet').innerHTML=causeDetail(keep)}
  if(P.tab==='add'){wireMach();wireChips();wirePhoto();
