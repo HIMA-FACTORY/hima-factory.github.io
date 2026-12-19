@@ -340,6 +340,18 @@ function lngCheck(){if(lngWant()==='fr'&&!LNG.on){try{lngStart()}catch(e){consol
 function lngBtn(){if(ROLE==='master'||VIEW)return '';return `<button class="btn sm ghost" id="lng" data-notr="1" title="Langue">🌐 ${LNG.on?'ع':'FR'}</button> `}
 function lngWire(){const b=$('#lng');if(b)b.onclick=()=>{LS.set('lang|'+(NAME||''),LNG.on?'ar':'fr');location.reload()}}
 /*<I18N*/
+/* 🔤 كلمة «وردية» بتظهر «إيكيب» في كل الشاشات بالعربي (العرض بس — البيانات والتسجيلات زي ما هي) */
+const AR_W=[[/الورديتين/g,'الإيكيبين'],[/ورديتين/g,'إيكيبين'],[/الوردية دي/g,'الإيكيب ده'],[/وردية دي/g,'إيكيب ده'],[/الوردية اللي فاتت/g,'الإيكيب اللي فات'],[/الوردية اللي بعدها/g,'الإيكيب اللي بعده'],[/الوردية اللي جاية/g,'الإيكيب اللي جاي'],[/الوردية الجاية/g,'الإيكيب الجاي'],[/الوردية الحالية/g,'الإيكيب الحالي'],[/الوردية الشغالة/g,'الإيكيب الشغال'],[/الوردية خلصت/g,'الإيكيب خلص'],[/وردية خلصت/g,'إيكيب خلص'],[/الوردية بدأت/g,'الإيكيب بدأ'],[/الوردية كلها/g,'الإيكيب كله'],[/الورديات/g,'الإيكيبات'],[/ورديات/g,'إيكيبات'],[/ورديتك/g,'إيكيبك'],[/ورديته/g,'إيكيبه'],[/ورديتها/g,'إيكيبها'],[/ورديتهم/g,'إيكيبهم'],[/ورديتي/g,'إيكيبي'],[/الوردية/g,'الإيكيب'],[/وردية/g,'إيكيب']];
+function arT(s){if((typeof LNG!=='undefined'&&LNG.on)||!s||String(s).indexOf('وردي')<0)return s;let r=String(s);AR_W.forEach(([a,b])=>r=r.replace(a,b));return r}
+const AR={on:false};
+function arEl(root){if(LNG.on||!root)return;const doT=n=>{const v=n.nodeValue;if(!v||v.indexOf('وردي')<0)return;const pe=n.parentElement;if(pe&&pe.closest('script,style,textarea,[data-notr]'))return;if(pe&&pe.tagName==='OPTION'&&!pe.hasAttribute('value'))pe.setAttribute('value',pe.textContent);const t=arT(v);if(t!==v)n.nodeValue=t};
+ const doE=e=>{['placeholder','title'].forEach(a=>{const x=e.getAttribute&&e.getAttribute(a);if(x&&x.indexOf('وردي')>=0)e.setAttribute(a,arT(x))})};
+ if(root.nodeType===3)return doT(root);if(root.nodeType!==1)return;if(root.closest&&root.closest('script,style,textarea,[data-notr]'))return;doE(root);const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);let n;while(n=w.nextNode()){if(n.nodeType===3)doT(n);else doE(n)}}
+function arStart(){if(AR.on||!document.body)return;AR.on=true;arEl(document.body);document.title=arT(document.title);
+ new MutationObserver(M=>{if(LNG.on)return;M.forEach(m=>{if(m.type==='characterData')arEl(m.target);else m.addedNodes.forEach(arEl)})}).observe(document.body,{childList:true,subtree:true,characterData:true});
+ const cf=window.confirm.bind(window),al=window.alert.bind(window);window.confirm=m=>cf(arT(String(m)));window.alert=m=>al(arT(String(m)))}
+if(document.body)setTimeout(arStart,0);else document.addEventListener('DOMContentLoaded',arStart);
+
 /* 🌐 ترجمة الكلام الحر: أوامر المدير وتنبيهاته بالفرنساوي عند باب وتالا، ورسايلهم وردودهم بالعربي عند المدير — من السيرفر ومتخزنة على الجهاز */
 const FTX={c:null,want:{},on:0};
 const ftx=(s,full)=>s?'<span class="ftx'+(full?' ftxf':'')+'" data-notr="1">'+esc(s)+'</span>':'';
@@ -455,7 +467,7 @@ function morphKids(o,n){const nc=[...n.childNodes];let cur=o.firstChild;
   if(nn.nodeType===1&&nn.id){let m=cur?cur.nextSibling:null;while(m&&!(m.nodeType===1&&m.id===nn.id&&m.nodeName===nn.nodeName))m=m.nextSibling;if(m){o.insertBefore(m,cur);morphNode(m,nn);continue}}
   o.insertBefore(nn,cur)}
  while(cur){const nx=cur.nextSibling;o.removeChild(cur);cur=nx}}
-function morphNode(a,b){if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+function morphNode(a,b){if(a.nodeType!==1){const nv=AR.on&&a.nodeType===3?arT(b.nodeValue):b.nodeValue;if(a.nodeValue!==nv)a.nodeValue=nv;return}
  const tg=a.nodeName,inp=tg==='INPUT',ck=inp&&/checkbox|radio/i.test(a.type),act=a===document.activeElement;
  const uv=inp&&!ck&&(act||a.value!==a.defaultValue),uc=ck&&a.checked!==a.defaultChecked,ut=tg==='TEXTAREA'&&(act||a.value!==a.defaultValue);
  let us=false;if(tg==='SELECT'){const o=[...a.options],d=o.findIndex(x=>x.defaultSelected);us=act||a.selectedIndex!==(d<0?0:d)}
@@ -2120,8 +2132,8 @@ function tsText(R){const{g,yl}=tsGroup(R.tot),sum=ks=>ks.reduce((a,k)=>a+(g[k]||
 function tsShow(R){const H=tsHtml(R);$('#tsout').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" class="btn" id="tpp">🖨 طباعة / PDF</button><button type="button" class="btn" id="tpi">🖼 صورة</button><button type="button" class="btn" id="tpw" style="background:#25d366">💬 واتساب</button><button type="button" class="btn ghost" id="tpc">📋 نسخ</button></div><div style="overflow-x:auto">${H}</div>`;
  $('#tpp').onclick=()=>{let pb=$('#printbox');if(!pb){pb=document.createElement('div');pb.id='printbox';document.body.appendChild(pb)}pb.innerHTML=tHead(H);document.body.classList.add('printing');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),500)},150)};
  $('#tpi').onclick=()=>{const w=document.createElement('div');w.innerHTML=H;snapPages(w.firstElementChild,'تحليل الوقت')};
- $('#tpw').onclick=()=>window.open(WA_URL+encodeURIComponent(tsText(R)),'_blank');
- $('#tpc').onclick=()=>{const t=tsText(R);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('اتنسخ ✓')).catch(()=>toast('ما اتنسخش'))}}
+ $('#tpw').onclick=()=>window.open(WA_URL+encodeURIComponent(arT(tsText(R))),'_blank');
+ $('#tpc').onclick=()=>{const t=tsText(R);(navigator.clipboard?navigator.clipboard.writeText(arT(t)):Promise.reject()).then(()=>toast('اتنسخ ✓')).catch(()=>toast('ما اتنسخش'))}}
 /* 📱 جهاز جديد مستني موافقة — شريط أحمر عند المدير */
 function clkBar(){if(ROLE!=='master')return;let x=$('#clkbar');const W=(D.devClock||[]).filter(w=>!(LS.get('clkok',{})[w.id+'|'+w.clk]));if(!W.length||!$('#mbtns')){if(x)x.remove();return}if(!x){$('#mbtns').insertAdjacentHTML('beforebegin','<div id="clkbar"></div>');x=$('#clkbar')}
  x.innerHTML=W.slice(0,3).map(w=>`<div class="alertbar" style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="flex:1;min-width:180px">⏰ ساعة موبايل <b>${esc(w.who||'—')}</b> (${esc(RLBL[w.role]||w.role)}) مش مظبوطة: <b>${w.clk>0?'مقدّمة':'متأخرة'} ${Math.abs(w.clk)>=120?fx(Math.abs(w.clk)/60,1)+' ساعة':Math.abs(w.clk)+' دقيقة'}</b> · ${esc(w.n||'')} — الصور بيتكتب عليها وقت السيرفر الصح</span><button type="button" class="btn sm ghost" data-clk="${esc(w.id+'|'+w.clk)}">✔ شفته</button></div>`).join('');
@@ -3150,7 +3162,7 @@ function render(){
  const lg={};losses(L).forEach(x=>lg[x.cause]=(lg[x.cause]||0)+x.min);const lostAll=Object.values(lg).reduce((a,b)=>a+b,0);
  const top='الوقت الضايع: '+hrs(lostAll)+NL+Object.entries(lg).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,x])=>`- ${k}: ${hrs(x)}`).join(NL);
  const t=`🏭 تقرير المصنع ${title()}${NL}البادي: ${fx(A.paddy,1)} طن${NL}نسبة الأرز: ${pc(A.rice,A.paddy)} (رقيق ${fx(A.raqiq,1)} · غليظ ${fx(A.ghaliz,1)}${A.muf?' · منه مفوضية '+fx(A.muf,1):''})${NL}الرباص: ${pc(A.rabbas,A.paddy)}${NL}الإنتاج الفعلي: ${hrs(A.run)} من ${hrs(A.avail)} (${pc(A.run,A.avail)})${NL}طن/ساعة: ${fx(A.tph,2)}${NL}وقف الإنتاج: ${hrs(A.stop)}${top?'${NL}'+top:''}${NL}الكهرباء: ${pw.length} حدث · ${hrs(pMin)} (وقّفت المصنع ${pw.filter(x=>x.effect==='وقّف المصنع').length} مرة · المصنع كمل ${pw.filter(x=>x.effect==='المصنع لسه شغال').length} مرة)`;
- $('#wa').href=WA_URL+encodeURIComponent(t);
+ $('#wa').href=WA_URL+encodeURIComponent(arT(t));
 }
 function whTable(W){
  const row=(k,w,b)=>{const r=[k,fx(w.in,1),fx(w.out,1),fx(w.in-w.out+(w.adj||0),1),w.mInW?fx(w.mIn/w.mInW,1)+'%':'—',w.mOutW?fx(w.mOut/w.mOutW,1)+'%':'—',w.yInW?fx(w.yIn/w.yInW,1)+'%':'—'];return `<tr${b?' style="font-weight:700;background:var(--soft)"':''}>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`};
@@ -3177,7 +3189,7 @@ function nudText(L){const M=rptMeta(),P={};L.forEach(x=>(x.names.length?x.names:
  return (`*${M.fac}*\n*📩 تقرير التنبيهات والإنذارات*\n`+M.lines.map(([k,v])=>k+': '+v).join('\n')+'\n\n'+(Object.entries(P).map(([n,p])=>`- ${n}: 📩 ${p.nud} · ⚠ ${p.warn}${p.un?' · ⏳ '+p.un+' لسه ما شافهاش':''}`).join('\n')||'مفيش')).trim()}
 function nudShow(L){const H=nudHtml(L);$('#modal').innerHTML=`<div class="modal"><div style="max-width:900px"><div class="btns" style="position:sticky;top:0;background:#fff;z-index:2;padding-bottom:8px;display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="btn" id="rpp">🖨 طباعة / PDF</button><button type="button" class="btn" id="rpi">🖼 صورة</button><button type="button" class="btn" id="rpw" style="background:#25d366">💬 واتساب</button><button type="button" class="btn ghost" id="rpb">↩ غيّر الاختيارات</button><button type="button" class="btn ghost" id="rpx">قفل</button></div><div style="overflow-x:auto">${H}</div></div></div>`;
  $('#rpx').onclick=()=>$('#modal').innerHTML='';$('#rpb').onclick=xShare;$('#rpp').onclick=()=>{let pb=$('#printbox');if(!pb){pb=document.createElement('div');pb.id='printbox';document.body.appendChild(pb)}pb.innerHTML=tHead(H);document.body.classList.add('printing');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),500)},150)};
- $('#rpi').onclick=()=>{const w=document.createElement('div');w.innerHTML=H;snapPages(w.firstElementChild,'التنبيهات والإنذارات')};$('#rpw').onclick=()=>window.open(WA_URL+encodeURIComponent(nudText(L)),'_blank')}
+ $('#rpi').onclick=()=>{const w=document.createElement('div');w.innerHTML=H;snapPages(w.firstElementChild,'التنبيهات والإنذارات')};$('#rpw').onclick=()=>window.open(WA_URL+encodeURIComponent(arT(nudText(L))),'_blank')}
 const rgOf=t=>{t=String(t||'');return /أمر|رسالة|تنبيه|تقييم|اعتراض/.test(t)?'msg':/وصلت|مشيت|خروج|غياب|الوردية|تسليم|استلام حالة/.test(t)?'att':/فحص|متابعة|نظافة|صيانة|مهمة|تنظيف|جولة/.test(t)?'chk':/توقف|وقفة|عطل|عيب|طاقة|كهرب|مولد|جهد|عداد|بديل|كمبروسر|بدون إنتاج|رجوع الإنتاج|تشغيل الخط|قفل/.test(t)?'stop':'prd'};
 const rBad=x=>/توقف|وقفة|عطل|عيب/.test(x.type)||/❌|⚠|مش تمام|مشكل|غلط|وحش|ناقص/.test([x.cause,x.effect,x.note].join(' '));
 let RB=null;
@@ -3360,8 +3372,8 @@ function rptShow(R){const H=rptHtml(R);
  if($('#rpstd'))$('#rpstd').onclick=()=>baseModal(()=>call('evReport',{from:RB.from,to:RB.to,shift:RB.qshift,role:RB.role,name:RB.name,prd:RB.sec.prd?1:0,std:RB.sec.std?1:0,ev:RB.sec.ev?'f':0,plan:RB.sec.plan?1:0,fac:RB.sec.fac?1:0,ord:RB.sec.ord?1:0,fromMs:RB.fromMs||0,toMs:RB.toMs||0,noRows:!(RB.sec.sum||RB.sec.who||RB.sec.det)}).then(R2=>rptShow(R2)).catch(e=>toast(e.message)));
  $('#rpp').onclick=()=>{let pb=$('#printbox');if(!pb){pb=document.createElement('div');pb.id='printbox';document.body.appendChild(pb)}pb.innerHTML=tHead(H);document.body.classList.add('printing');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),500)},150)};
  $('#rpi').onclick=()=>{const w=document.createElement('div');w.innerHTML=H;snapPages(w.firstElementChild,rptMeta().title)};
- $('#rpw').onclick=()=>window.open(WA_URL+encodeURIComponent(rptText(R)),'_blank');
- $('#rpc').onclick=()=>{const t=rptText(R);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('اتنسخ ✓')).catch(()=>toast('ما اتنسخش'))}}
+ $('#rpw').onclick=()=>window.open(WA_URL+encodeURIComponent(arT(rptText(R))),'_blank');
+ $('#rpc').onclick=()=>{const t=rptText(R);(navigator.clipboard?navigator.clipboard.writeText(arT(t)):Promise.reject()).then(()=>toast('اتنسخ ✓')).catch(()=>toast('ما اتنسخش'))}}
 /* 🖼 صورة التقرير مقسومة صفحات قد A4 (مقروءة على الموبايل والواتساب) — كل صفحة عليها اسم التقرير ورقمها */
 async function snapPages(el,name){if(!window.html2canvas)return toast('الصورة مش متاحة دلوقتي — جرّب الطباعة / PDF');toast('جاري تجهيز الصور…');
  const W=760,PH=1075,tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-10000px;top:0;width:'+W+'px;background:#fff;padding:16px';tmp.appendChild(el);document.body.appendChild(tmp);
@@ -3383,8 +3395,8 @@ function xScreen(){const T=xTarget();if(!T.el)return toast('مفيش حاجة ظ
  $('#xp').onclick=()=>{$('#modal').innerHTML='';let pb=$('#printbox');if(!pb){pb=document.createElement('div');pb.id='printbox';document.body.appendChild(pb)}pb.innerHTML=xHead(T.title)+T.el.innerHTML;pb.querySelectorAll('button,input,select,.chips,#bnav').forEach(x=>x.remove());pb.querySelectorAll('details').forEach(d=>d.open=true);document.body.classList.add('printing');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),500)},150)};
  $('#xi').onclick=()=>{$('#modal').innerHTML='';snap(T.el,T.title)};
  const txt=()=>{const w=document.createElement('div');w.innerHTML=T.el.innerHTML;w.querySelectorAll('button,input,select,script').forEach(x=>x.remove());return ('*'+((($('#ttl')||{}).textContent||'').split(' — ')[0])+' — '+T.title+'*\n'+(rD(today())+' '+hm(Date.now()))+'\n\n'+w.innerText.replace(/\n{3,}/g,'\n\n').trim()).slice(0,3800)};
- $('#xw').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent(txt()),'_blank')};
- $('#xc').onclick=()=>{const t=txt();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('اتنسخ ✓')).catch(()=>toast('ما اتنسخش'))}}
+ $('#xw').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent(arT(txt())),'_blank')};
+ $('#xc').onclick=()=>{const t=txt();(navigator.clipboard?navigator.clipboard.writeText(arT(t)):Promise.reject()).then(()=>toast('اتنسخ ✓')).catch(()=>toast('ما اتنسخش'))}}
 async function snap(EL,TITLE){
  if(!window.html2canvas)return toast('الصورة مش متاحة دلوقتي');toast('جاري تجهيز الصورة…');
  let tgt=EL&&EL.nodeType?EL:$('#rep'),tmp=null;if(EL&&EL.nodeType&&(!EL.isConnected||TITLE)){tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-10000px;top:0;width:'+Math.min(760,window.innerWidth)+'px;background:#fff;padding:10px';tmp.innerHTML=xHead(TITLE||'')+EL.innerHTML;tmp.querySelectorAll('button,input,select').forEach(x=>x.remove());tmp.querySelectorAll('details').forEach(d=>d.open=true);document.body.appendChild(tmp);tgt=tmp}
