@@ -6390,7 +6390,7 @@ function renderLeaderPanel_(box) {
   // الكشف (السيرفر) = المرجع لـ «وصلت» و«لسه ماسجلوش»
   var okL = [], waitL = [], noneL = [], seen = {};
   if (bd) bd.rows.forEach(function (r) {
-    var done = ph === 'in' ? !!r.inT : !!r.outT, tm = ph === 'in' ? r.inT : r.outT;
+    var done = ph === 'in' ? (!!r.inT && !r.inPrev) : !!r.outT, tm = ph === 'in' ? r.inT : r.outT;   // 🌙 حضور شيفت امبارح مش حضور النهارده
     if (done) { seen[r.name] = 1; okL.push({ name: r.name, t: hhmm_(tm), code: okH[r.name] ? okH[r.name].code : '' }); delete busy[r.name]; return; }
     if (okH[r.name]) return;
     if (r.day && !r.inT) return;                    // إجازة / إذن
@@ -6431,7 +6431,8 @@ function renderLeaderPanel_(box) {
     LW.forEach(function (r) { s += row('<b>' + esc_(r.name) + '</b>' + (r.job ? '<div class="jb">' + esc_(r.job) + '</div>' : ''), '<button class="' + (ph === 'in' ? 'btn-in' : 'btn-out') + '" style="width:auto;margin:0;padding:8px 12px;font-size:14px;white-space:nowrap" onclick="ldGo_(\'' + esc_(r.name).replace(/'/g, "\\'") + '\',\'' + ph + '\')">' + (ph === 'in' ? '✅ سجّل حضور' : '🚪 سجّل انصراف') + '</button>'); });
   }
   s += '</div><button class="btn-secondary" style="margin-top:8px" onclick="ldRepOpen_(\'\',\'' + ph + '\')">📣 بلاغ: عامل حاضر ومش عارف يسجّل</button>';
-  s += '<div style="font-size:12px;color:#64748b;margin-top:6px">التسجيل بيتحسب بس لما يظهر في «✅ وصلت». ' + (bd && bd.at ? 'آخر تحديث للكشف ' + new Date(bd.at).toTimeString().slice(0, 5) + '.' : '') + '</div></div>';
+  var oldB = !bd || now - (bd.at || 0) > 5 * 60000;
+  s += '<div style="font-size:12px;color:' + (oldB ? '#b91c1c;font-weight:bold' : '#64748b') + ';margin-top:6px">التسجيل بيتحسب بس لما يظهر في «✅ وصلت». ' + (bd && bd.at ? (oldB ? '⚠️ الكشف ده قديم — آخر تحديث ' : 'آخر تحديث للكشف ') + new Date(bd.at).toTimeString().slice(0, 5) + '.' : '') + (oldB ? ' <a href="#" onclick="loadBoard_();return false;">🔄 حدّث دلوقتي</a>' : '') + '</div></div>';
   box.innerHTML = s; box.style.display = 'block';
 }
 function histClearMine_() {   // 🧹 تصفير «آخر محاولاتي» من نفس المكان: بيشيل اللي ✅ وصل السيرفر بس — من الشاشة بس (المرفوض واللي لسه ماوصلش بيفضلوا)
@@ -6779,7 +6780,7 @@ function renderOffline_() {
 window.addEventListener('online', function () { loadOfflineCfg_(); flushQueue_(); });
 // ⚡ لو فيه حاجة مستنية: محاولة كل 15 ث (لو الطابور فاضي الدالة بترجع على طول)، وأول ما الصفحة ترجع قدامك
 setInterval(function () { if (lsGet_(OFF_Q_KEY, []).length) flushQueue_(); }, 15000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(flushQueue_, 600); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(flushQueue_, 600); try { if (!boardDay_ && (!boardData_ || Date.now() - (boardData_.at || 0) > 60000)) setTimeout(loadBoard_, 900); } catch (eVb) {} } });   // 🔄 أول ما الشاشة تتفتح: حدّث الكشف لو قديم
 window.addEventListener('focus', function () { setTimeout(flushQueue_, 600); });
 setTimeout(function () { loadOfflineCfg_(); renderOffline_(); renderAttHist_(); flushQueue_(); }, 1500);
 </script>
