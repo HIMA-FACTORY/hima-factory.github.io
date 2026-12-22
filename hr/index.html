@@ -2515,12 +2515,12 @@ function admActGo_(key, how) {
 }
 
 // ===== 👥 لوحة الريّسين (الماستر) =====
-var admLdb_ = { ph: '', g: 'all', box: '', q: '', d: null };
+var admLdb_ = { ph: '', g: 'all', box: '', q: '', d: null, day: '' };
 var LDB_BOX_ = [['rej', '❌ اترفضت', '#fee2e2', '#b91c1c'], ['pend', '⚠️ مش مؤكد', '#fef3c7', '#92400e'], ['wait', '⏳ ضغط ولسه ماتسجلش', '#e0e7ff', '#3730a3'], ['ok', '✅ وصلت', '#dcfce7', '#166534'], ['none', '🙈 ماضغطش ولا مرة', '#f3e8ff', '#6b21a8']];
 function admRenderLdb_() {
   admView_('<div class="board-empty">جارٍ التحميل...</div>');
-  admCall('ldBoard', {}, function (d) {
-    admLdb_.d = d; admLdbRep_();
+  admCall('ldBoard', admLdb_.day ? { day: admLdb_.day } : {}, function (d) {
+    admLdb_.d = d; if (!d.past) admLdbRep_();
     if (!admLdb_.ph) admLdb_.ph = d.rows.some(function (r) { return r.outT; }) && new Date().getHours() >= 12 ? 'out' : 'in';
     admLdbPaint_();
   });
@@ -2545,7 +2545,10 @@ function admLdbPaint_() {
   var groups = [['all', '👥 الكل'], ['نهاري', '☀️ نهاري'], ['ليلي', '🌙 ليلي'], ['إدارة', '🏢 إدارة']].concat(Object.keys(leaders).sort().map(function (l) { return ['L:' + l, '👷 ' + (l === '—' ? 'من غير ريّس' : l)]; }));
   var C = cnt(S.g);
   if (!S.box || !C[S.box]) { S.box = 'ok'; ['rej', 'pend', 'wait', 'none'].some(function (k) { if (C[k]) { S.box = k; return true; } return false; }); }
-  var h = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>👥 لوحة الريّسين — ' + esc_(d.date) + '</b> <span class="jb">آخر تحديث ' + esc_(d.at) + '</span> <button class="chip" onclick="admRenderLdb_()">🔄 تحديث</button></div>' +
+  var tdy = new Date(), tdyS = tdy.getFullYear() + '-' + ('0' + (tdy.getMonth() + 1)).slice(-2) + '-' + ('0' + tdy.getDate()).slice(-2);
+  var dayBar = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;background:' + (d.past ? '#fef3c7' : '#f1f5f9') + ';border-radius:10px;padding:6px">📅 <input type="date" value="' + esc_(d.date) + '" max="' + tdyS + '" onchange="admLdb_.day=(this.value&&this.value<\'' + tdyS + '\')?this.value:\'\';admLdb_.box=\'\';admRenderLdb_()" style="width:auto">' +
+    (d.past ? '<button class="chip on" onclick="admLdb_.day=\'\';admLdb_.box=\'\';admRenderLdb_()">↩️ النهارده</button><span class="jb">بتتفرج على يوم فات — التسجيل والتعديل من هنا بيتعمل على اليوم ده</span>' : '<span class="jb">اختار تاريخ علشان تشوف يوم فات</span>') + '</div>';
+  var h = dayBar + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>👥 لوحة الريّسين — ' + esc_(d.date) + '</b> <span class="jb">آخر تحديث ' + esc_(d.at) + '</span> <button class="chip" onclick="admRenderLdb_()">🔄 تحديث</button></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="chip' + (ph === 'in' ? ' on' : '') + '" onclick="admLdb_.ph=\'in\';admLdb_.box=\'\';admLdbPaint_()">✅ حضور</button><button class="chip' + (ph === 'out' ? ' on' : '') + '" onclick="admLdb_.ph=\'out\';admLdb_.box=\'\';admLdbPaint_()">🚪 انصراف</button></div>' +
     '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">' + groups.map(function (g) { var c = cnt(g[0]), bad = c.rej + c.pend + c.wait + c.none; return '<button class="chip' + (S.g === g[0] ? ' on' : '') + '" onclick="admLdb_.g=\'' + esc_(g[0]).replace(/'/g, "\\'") + '\';admLdb_.box=\'\';admLdbPaint_()">' + esc_(g[1]) + (bad ? ' <b style="color:#b91c1c">' + bad + '</b>' : ' ✅') + '</button>'; }).join('') + '</div>';
   h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';
@@ -2570,7 +2573,7 @@ function admLdbPaint_() {
   h += '<div class="adm-sec">📋 ملخص الريّسين — ' + tp + '</div><div style="overflow-x:auto"><table class="adm-tbl" style="width:100%;font-size:13px;border-collapse:collapse"><tr style="background:#f1f5f9"><th style="text-align:right">الريّس</th><th>❌</th><th>⚠️</th><th>⏳</th><th>🙈</th><th>✅</th></tr>';
   Object.keys(leaders).sort().forEach(function (l) { var c = cnt('L:' + l); h += '<tr style="border-bottom:1px solid #e5e7eb;cursor:pointer" onclick="admLdb_.g=\'L:' + esc_(l).replace(/'/g, "\\'") + '\';admLdb_.box=\'\';admLdbPaint_()"><td>' + esc_(l === '—' ? 'من غير ريّس' : l) + '</td><td style="text-align:center;color:#b91c1c">' + (c.rej || '') + '</td><td style="text-align:center;color:#92400e">' + (c.pend || '') + '</td><td style="text-align:center;color:#3730a3">' + (c.wait || '') + '</td><td style="text-align:center;color:#6b21a8">' + (c.none || '') + '</td><td style="text-align:center;color:#166534">' + c.ok + '</td></tr>'; });
   h += '</table></div>';
-  admView_('<div id="ldbRep">' + admLdbRepHtml_() + '</div>' + h); admActCnt_('ldb');
+  admView_('<div id="ldbRep">' + (d.past ? '' : admLdbRepHtml_()) + '</div>' + h); admActCnt_('ldb');
 }
 // 📣 بلاغات الريّسين (موافقة / رفض)
 var admRep_ = { rows: null, ph: {} };
@@ -4726,7 +4729,8 @@ function admPaintCalc_() {
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label class="adm-lbl">النوع<select id="tK" onchange="admCalcTry_()"><option value="ded">⏰ تأخير / انصراف بدري</option><option value="ot">➕ إضافي</option></select></label><label class="adm-lbl">كام دقيقة<input type="number" id="tM" min="0" value="12" oninput="admCalcTry_()"></label></div>' +
     '<label class="adm-lbl">أجر اليوم (للتجربة)<input type="number" id="tW" value="' + (d.refDed || 150) + '" oninput="admCalcTry_()"></label><div id="tR" class="board-info" style="text-align:right"></div>', true);
   h += '<div class="jb" style="margin-top:6px">لعامل معيّن: ⛔ بدون إضافي / ⏱️ ميعاد خاص / ✍️ بدون توقيع ← <a href="#" onclick="admGo(\'exc\');return false">⏱️ استثناءات ومواعيد</a> · خصم أو مكافأة بمبلغ ← 👥 العمال والسلف ← ✍️</div>';
-  admView_(h); admCalcTry_();
+  h += '<div id="schedBox"></div><div id="holiBox"></div>';
+  admView_(h); admCalcTry_(); admSchedLoad_(); admHoliLoad_();
 }
 function admCalcTblUI_(k) {
   var d = admCalc_.d, rows = d[k], used = rows.filter(function (r) { return r[0] < d.pad; }), ot = k === 'ot';
@@ -4943,6 +4947,54 @@ function admManOpen_() {
     '<button class="btn-primary" onclick="admManSave_()">💾 حفظ</button><div id="manLog"></div></div>';
 }
 var admManSel_ = {}, admManSh_ = 'all', admManQ_ = '';
+// ===== ⏰ مواعيد خاصة (رمضان) =====
+function admSchedLoad_() { admCall('sched', { op: 'get' }, admSchedPaint_); }
+function admSchedPaint_(d) {
+  var el = document.getElementById('schedBox'); if (!el) return;
+  var on = d.active === 'special', sp = d.special || { name: 'رمضان', dayS: '', dayE: '', nightS: '', nightE: '', hours: '' }, n = d.now;
+  var inp = function (id, v, t) { return '<input id="' + id + '" type="' + (t || 'time') + '" value="' + esc_(v || '') + '" style="width:100%">'; };
+  el.innerHTML = '<div style="border:2px solid ' + (on ? '#7c3aed;background:#f5f3ff' : '#cbd5e1;background:#f8fafc') + ';border-radius:12px;padding:10px;margin:10px 0;text-align:right">' +
+    '<b>⏰ مواعيد خاصة (رمضان) — ' + (on ? '<span style="color:#6d28d9">▶️ شغالة «' + esc_(sp.name) + '» من ' + esc_(d.since) + '</span>' : '<span style="color:#64748b">العادي شغال</span>') + '</b>' +
+    '<div class="jb">الشغال دلوقتي: نهاري ' + esc_(n.dayS) + '–' + esc_(n.dayE) + ' · ليلي ' + esc_(n.nightS) + '–' + esc_(n.nightE) + ' · ' + esc_(n.hours) + ' ساعة. ' +
+    'لما تدوس «ابدأ» أو «رجّع»: الأيام اللي فاتت في الفترة بتتثبّت بحسابها وفلوسها القديمة، والجديد بيبدأ من النهارده.</div>' +
+    (on ? '' : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">' +
+      '<div style="grid-column:1/-1"><span class="jb">الاسم</span>' + inp('scN', sp.name, 'text') + '</div>' +
+      '<div><span class="jb">☀️ بداية النهاري</span>' + inp('scDS', sp.dayS) + '</div><div><span class="jb">☀️ نهاية النهاري</span>' + inp('scDE', sp.dayE) + '</div>' +
+      '<div><span class="jb">🌙 بداية الليلي</span>' + inp('scNS', sp.nightS) + '</div><div><span class="jb">🌙 نهاية الليلي</span>' + inp('scNE', sp.nightE) + '</div>' +
+      '<div style="grid-column:1/-1"><span class="jb">⏱ ساعات اليوم</span>' + inp('scH', sp.hours, 'number') + '</div></div>' +
+      '<button class="btn-secondary" onclick="admSchedSave_()">💾 احفظ المواعيد الخاصة (من غير ما تشتغل)</button>') +
+    (on ? '<button class="btn-primary" style="background:#475569" onclick="admSchedGo_(\'end\')">⏹️ رجّع المواعيد العادية من النهارده</button>'
+        : (d.special ? '<button class="btn-primary" style="background:#7c3aed" onclick="admSchedGo_(\'start\')">▶️ ابدأ مواعيد «' + esc_(sp.name) + '» من النهارده</button>' : '')) +
+    (d.normal && on ? '<div class="jb">هترجع لـ: نهاري ' + esc_(d.normal.dayS) + '–' + esc_(d.normal.dayE) + ' · ليلي ' + esc_(d.normal.nightS) + '–' + esc_(d.normal.nightE) + ' · ' + esc_(d.normal.hours) + ' ساعة</div>' : '') + '</div>';
+}
+function admSchedSave_() {
+  var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+  admCall('sched', { op: 'save', name: g('scN'), dayS: g('scDS'), dayE: g('scDE'), nightS: g('scNS'), nightE: g('scNE'), hours: g('scH') }, function (d) { admMsg(d.message, false); admSchedPaint_(d); });
+}
+function admSchedGo_(op) {
+  if (!confirm(op === 'start' ? '▶️ المواعيد الخاصة هتبدأ من النهارده.\nالأيام اللي فاتت في الفترة هتتثبّت بحسابها القديم.\nتكمل؟' : '⏹️ المواعيد العادية هترجع من النهارده.\nالأيام اللي فاتت هتتثبّت بحسابها.\nتكمل؟')) return;
+  admMsg('⏳ ...', false); admCall('sched', { op: op }, function (d) { admMsg(d.message, false); admSchedPaint_(d); });
+}
+// ===== 🎉 العطلات الرسمية =====
+function admHoliLoad_() { admCall('holi', { op: 'list' }, admHoliPaint_); }
+function admHoliPaint_(d) {
+  var el = document.getElementById('holiBox'); if (!el) return;
+  var t = new Date(), td = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+  el.innerHTML = '<div style="border:2px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:10px;margin:10px 0;text-align:right">' +
+    '<b>🎉 العطلات الرسمية والأعياد</b><div class="jb">يوم العطلة <b>مدفوع</b> لكل العمال من غير تسجيل (مش غياب). اللي يشتغل يومها يسجّل عادي وأجره نفس الأجر. بتتطبق لوحدها يومها الساعة 12:05.</div>' +
+    ((d.list || []).length ? '<table class="adm-t" style="margin-top:6px"><tr><th>العطلة</th><th>من</th><th>لـ</th><th></th></tr>' + d.list.map(function (h) {
+      return '<tr' + (h.to < td ? ' style="opacity:.55"' : '') + '><td>🎉 ' + esc_(h.name) + '</td><td>' + esc_(h.from) + '</td><td>' + esc_(h.to) + '</td><td><button class="chip" onclick="admHoliDel_(\'' + esc_(h.id) + '\',\'' + esc_(h.name).replace(/'/g, '') + '\')">🗑️</button></td></tr>';
+    }).join('') + '</table>' : '<div class="jb">مفيش عطلات متسجلة.</div>') +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><div style="grid-column:1/-1"><span class="jb">اسم العطلة</span><input id="hoN" placeholder="مثلًا: عيد الفطر" style="width:100%"></div>' +
+    '<div><span class="jb">من</span><input id="hoF" type="date" style="width:100%"></div><div><span class="jb">لـ</span><input id="hoT" type="date" style="width:100%"></div></div>' +
+    '<button class="btn-secondary" onclick="admHoliAdd_()">➕ ضيف العطلة</button></div>';
+}
+function admHoliAdd_() {
+  var n = document.getElementById('hoN').value, f = document.getElementById('hoF').value, t = document.getElementById('hoT').value || f;
+  if (!n || !f) { admMsg('اكتب الاسم والتاريخ.', true); return; }
+  admCall('holi', { op: 'add', name: n, from: f, to: t }, function (d) { admMsg(d.message, false); admHoliPaint_(d); });
+}
+function admHoliDel_(id, nm) { if (!confirm('تشيل «' + nm + '»؟')) return; admCall('holi', { op: 'del', id: id }, function (d) { admMsg(d.message, false); admHoliPaint_(d); }); }
 // ===== 👋 المستقيلين =====
 function admRsg_() {
   admView_('<div class="board-empty">⏳ بدوّر على المستقيلين...</div>');
