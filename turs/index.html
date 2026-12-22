@@ -400,6 +400,9 @@ const hrs=m=>fx(m/60,1)+' س';
 const today=()=>dayZ(typeof NOW==='function'?NOW():Date.now());
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 let PIN=LS.get('pin',''),NAME=LS.get('name',''),TOK=LS.get('tok',''),D=null,R=null,queue=LS.get('queue',[]);
+/* 👑 المدير فاتح رابط حد تاني من موبايله (نفس الموبايل داخل على رابط المدير): بيفتح على طول باسم «المدير» — من غير رقم ولا «مش ميعاد إيكيبك» */
+const MTOK=(()=>{if(ROLE==='master'||ROLE==='view')return '';try{const v=localStorage.getItem('mill_'+(window.TURS_CK||'')+'master_tok');const t=v?JSON.parse(v):'';return /^v2\./.test(t||'')?t:''}catch(e){return ''}})();
+if(MTOK){PIN='*';NAME='المدير';TOK=''}
 $('#ttl').textContent='مصنع الأرز — '+RN;
 
 let SKEW=LS.get('skew',0);const NOW=()=>Date.now()+SKEW;
@@ -439,7 +442,7 @@ function gateLock(r){let x=document.getElementById('gatelock');if(!x){document.b
 function devLock(r){if(document.getElementById('devlock'))return;document.body.insertAdjacentHTML('beforeend',`<div id="devlock" style="position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:14px"><div style="font-size:56px">${r.wait?'📱':'🚫'}</div><div style="font-size:20px;font-weight:800;line-height:1.6">${esc(r.msg||'')}</div><div class="note">كود الجهاز ده: <b dir="ltr" style="font-size:20px">${DEVC()}</b><br>${esc(DVN)}</div><button type="button" class="btn" style="min-width:200px" onclick="location.reload()">🔄 جرّب تاني</button></div>`)}
 const API_URL='https://script.google.com/macros/s/AKfycbzZdFvldNr7G4wyMkMgBH8qS44XTx0QpUUA4JNDGIBhgH47fOxAdrvm9oFS0J1tNSqDlQ/exec';
 if(/^(localhost|127\.)/.test(location.hostname))window.__t={pushEvent:e=>pushEvent(e),phRule:k=>phRule(k),qlen:()=>queue.length,qlast:()=>queue[queue.length-1]}; // للاختبار على الجهاز بس
-function call0(action,data){return new Promise((ok,no)=>{const req={role:ROLE,pin:/^v2\./.test(TOK||'')?'':PIN,name:NAME,tok:TOK,action,data,dev:DEV,dvn:DVN,ct:Date.now()} /* 🔐 معاه مفتاح دخول: الرقم السري ما بيتبعتش */,NE=()=>no(Object.assign(new Error('net'),{net:1}));
+function call0(action,data){return new Promise((ok,no)=>{const req={role:ROLE,mtok:MTOK||undefined,pin:MTOK||/^v2\./.test(TOK||'')?'':PIN,name:NAME,tok:TOK,action,data,dev:DEV,dvn:DVN,ct:Date.now()} /* 🔐 معاه مفتاح دخول: الرقم السري ما بيتبعتش */,NE=()=>no(Object.assign(new Error('net'),{net:1}));
  const H=r=>{if(r&&r.gate){gateLock(r);no(Object.assign(new Error(r.msg),{auth:1,gate:1}));return}if(document.getElementById('gatelock')&&r&&r.ok)document.getElementById('gatelock').remove();if(r&&r.dev){devLock(r);no(Object.assign(new Error(r.msg),{auth:1,dev:1}));return}if(document.getElementById('devlock')&&r&&r.ok)document.getElementById('devlock').remove();if(r&&r.expired){showExpired(r);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.setup){if(!$('#fpf'))firstPin();no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.auth===false){if(r.locked&&!$('#lf')){toast(r.msg);no(Object.assign(new Error(r.msg),{auth:1,locked:1}));return}PIN='';TOK='';LS.set('pin','');LS.set('tok','');if(!$('#lf'))login(r.msg);no(Object.assign(new Error(r.msg),{auth:1}));return}if(r&&r.tok){TOK=r.tok;LS.set('tok',TOK);if(/^v2\./.test(TOK)&&PIN&&PIN!=='*')LS.set('pin','*')} /* الرقم نفسه ما بيتحفظش في الموبايل */if(r&&r.ok&&+r.st){if(Math.abs(r.st-Date.now()-SKEW)>3e4){SKEW=r.st-Date.now();LS.set('skew',SKEW)}srvSync(r.st)}r&&r.ok?ok(r.data):no(new Error(r?r.msg:'خطأ'))};
  if(typeof google!=='undefined'&&google.script&&google.script.run){google.script.run.withSuccessHandler(H).withFailureHandler(NE).api(req);return}
  if(!navigator.onLine){NE();return}
@@ -563,7 +566,7 @@ function softRender(){if(ROLE==='master'||ROLE==='view')return;
 function renderRole(){tryF(msgFab);({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,master:masterView,view:masterView,asst:asstView})[ROLE]();window.__vk=viewKey();document.body.classList.toggle('hasnav',!!document.getElementById('bnav'))}
 function logout(msg){PIN='';NAME='';TOK='';LS.set('pin','');LS.set('name','');LS.set('tok','');LS.set('lshift','');LS.set('lsat',0);login(msg)}
 /* الموبايل المشترك: مع كل وردية جديدة (أو بعد 13 ساعة) يسأل «انت مين؟» — بعد ما يبعت اللي عليه */
-function shiftRelogin(){if(ROLE==='master'||VIEW||!PIN||!D||!D.cur||$('#lf')||$('#modal').firstChild)return;const k=D.cur.day+'|'+D.cur.shift,ls=LS.get('lshift',''),at=LS.get('lsat',0);
+function shiftRelogin(){if(MTOK||ROLE==='master'||VIEW||!PIN||!D||!D.cur||$('#lf')||$('#modal').firstChild)return;const k=D.cur.day+'|'+D.cur.shift,ls=LS.get('lshift',''),at=LS.get('lsat',0);
  if(!ls)return;if(ls===k&&!(at&&Date.now()-at>13*3600000))return;if(NAME&&((D.expected||{})[ROLE]||[]).some(n=>nmzC(n)===nmzC(NAME))){LS.set('lshift',k);LS.set('lsat',Date.now());return} /* نفس الشخص ده إيكيبه: ما يخرجش — بس لو الموبايل بيستعمله حد تاني يطلب الاسم */
  if(queue.length+other.length){flush();flush2();return}logout('وردية جديدة 👋 — انت مين؟ اختار اسمك ودخّل رقمك')}
 setInterval(shiftRelogin,60000);
@@ -1154,7 +1157,7 @@ function prodCalcHtml(T,b,th,td,big){th=th||'background:#eef3ef;border:1px solid
  ${row('النخالة (محسوبة)','','',tn2(T.bran),pc1(T.p(T.bran)))}
  ${row('الأوساخ والرطوبة (محسوبة)','','',tn2(T.dirt),pc1(T.p(T.dirt)))}
  ${row('<b>= البادي الفعلي</b>','','','<b>'+tn2(T.paddy)+'</b>','<b>100%</b>','background:#f3f6f4')}
- ${row('<b>🍚 الأرز الأبيض إجمالي (التصافي)</b>','','','<b>'+tn2(T.net)+'</b>','<b style="color:#2e7d32">'+pc1(T.p(T.net))+'</b>','background:#e8f5e9')}</table>
+ ${row('<b>🍚 الأرز الأبيض إجمالي (التصافي)</b>','','','<b>'+tn2(T.net)+'</b>','<b style="color:#2e7d32">'+pc1(T.p(T.net))+'</b>','background:#e8f5e9')}${T.retSet>0||T.used>0?row('↳ منه منتج نهائي <small>(رايح مخزن الأبيض)</small>','','',tn2(T.raqiq+T.ghaliz),pc1(T.p(T.raqiq+T.ghaliz)),'background:#f1f8e9')+row('↳ منه ريتور <small>(رايح مخزن الريتور'+(T.used>0?' — بعد خصم اللي اتشغل':'')+')</small>','','',tn2(T.retSet-T.used),pc1(T.p(T.retSet-T.used)),'background:#f1f8e9;color:#1565c0'):''}</table>
  <div style="font-size:11.5px;color:#666">المعلوم ÷ ${Math.round(T.ratio*100)}% = البادي المبدئي ${tn2(T.paddy0)} ط · النخالة = المبدئي − المعلوم · ÷ (1 − ${Math.round(T.dr*1000)/10}% أوساخ ورطوبة) = البادي الفعلي${T.used>0?' · الريتور اللي اتشغل اتخصم من المعلوم قبل الحساب':''}</div>`}
 function prodSum(rows){const b={};(rows||[]).forEach(x=>Object.keys(x.b||{}).forEach(k=>b[k]=(b[k]||0)+(+x.b[k]||0)));return b}
 function rptPrdHtml(P,th,td){const hd=`<div style="font:800 16px system-ui;margin:10px 0 6px;border-right:4px solid #2e7d32;padding-right:8px">📦 الإنتاج والنسب</div>`;if(P.err)return hd+`<p style="color:#c62828">${esc(P.err)}</p>`;
