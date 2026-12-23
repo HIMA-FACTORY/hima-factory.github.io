@@ -2463,8 +2463,8 @@ function admPaintMst_() {
 // rows: [{name, sub(html), first('HH:mm'), date}] · o: {type:'in'|'out', edit:bool, past:bool, done:function}
 var admAct_ = {};
 function admActHtml_(key, rows, o) {
-  admAct_[key] = { rows: rows, o: o };
-  var can = admTabOk_('man'), tp = o.type === 'out' ? 'انصراف' : 'حضور';
+  admAct_[key] = { rows: rows, o: o, ty: o.type === 'both' ? 'both' : (o.type === 'out' ? 'out' : 'in') };
+  var can = admTabOk_('man'), ty0 = o.type === 'both' ? 'both' : (o.type === 'out' ? 'out' : 'in'), tp = admTypesTxt_(ty0);
   var h = '<div style="border:1px solid #cbd5e1;border-radius:12px;padding:8px;margin:6px 0;background:#fff">';
   if (!rows.length) return h + '<div class="board-empty">مفيش أسماء هنا ✅</div></div>';
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px"><button class="chip" onclick="admActMark_(\'' + key + '\',1)">✅ الكل</button><button class="chip" onclick="admActMark_(\'' + key + '\',0)">⬜ ولا حاجة</button><b id="actN_' + key + '"></b></div>';
@@ -2474,16 +2474,23 @@ function admActHtml_(key, rows, o) {
   });
   if (can) {
     var b = function (how, txt, cls) { return '<button class="' + (cls || 'chip') + '" style="width:auto;margin:3px" onclick="admActGo_(\'' + key + '\',\'' + how + '\')">' + txt + '</button>'; };
-    h += '<div style="background:#f1f5f9;border-radius:10px;padding:8px;margin-top:6px"><b>' + (o.edit ? '✏️ عدّل ' + tp + ' المعلَّمين:' : '✅ سجّل ' + tp + ' للمعلَّمين:') + '</b><div style="display:flex;flex-wrap:wrap;align-items:center">';
+    var tyB = function (v, txt) { return '<button class="chip' + (v === ty0 ? ' on' : '') + '" style="width:auto;margin:3px" onclick="admActTy_(\'' + key + '\',\'' + v + '\',this)">' + txt + '</button>'; };
+    h += '<div style="background:#f1f5f9;border-radius:10px;padding:8px;margin-top:6px"><b>' + (o.edit ? '✏️ عدّل للمعلَّمين:' : '✅ سجّل للمعلَّمين:') + '</b>' +
+      '<div id="actTyBar_' + key + '" style="display:flex;flex-wrap:wrap;align-items:center">' + tyB('in', '📥 حضور') + tyB('out', '🚪 انصراف') + tyB('both', '📥🚪 الاتنين') + '</div><div style="display:flex;flex-wrap:wrap;align-items:center">';
     if (!o.edit) h += b('first', '⏱ بوقت أول ضغطة');
     h += b('default', '📌 الميعاد الافتراضي');
     if (!o.past && !o.edit) h += b('now', '🕒 دلوقتي');
-    h += '<span style="margin:3px">✍️ <input type="time" id="actT_' + key + '" style="width:auto"> ' + b('custom', o.edit ? 'عدّل' : 'سجّل', 'chip') + '</span></div>';
-    if (o.type !== 'out' && !o.edit) h += '<div style="display:flex;flex-wrap:wrap;align-items:center;margin-top:4px">' + b('abs', '🚫 غياب') +
+    h += '<span style="margin:3px">✍️ <span id="actTL1_' + key + '" style="' + (ty0 === 'both' ? '' : 'display:none') + '">حضور</span> <input type="time" id="actT_' + key + '" style="width:auto"><span id="actTW2_' + key + '" style="' + (ty0 === 'both' ? '' : 'display:none') + '"> انصراف <input type="time" id="actT2_' + key + '" style="width:auto"></span> ' + b('custom', o.edit ? 'عدّل' : 'سجّل', 'chip') + '</span></div>';
+    if (ty0 !== 'out' && !o.edit) h += '<div style="display:flex;flex-wrap:wrap;align-items:center;margin-top:4px">' + b('abs', '🚫 غياب') +
       '<select id="actC_' + key + '" style="width:auto;margin:3px"><option value="إ">📄 إذن يوم</option><option value="إ2">🕐 إذن ساعتين</option><option value="إ4">🕓 إذن 4 ساعات</option><option value="إجازة">🏖️ إجازة</option></select>' + b('code', 'سجّل') + '</div>';
     h += '<div id="actP_' + key + '" class="jb" style="display:none;margin-top:4px"></div></div>';
   } else h += '<div class="jb">التسجيل محتاج صلاحية «تسجيل حضور/انصراف».</div>';
   return h + '</div>';
+}
+function admActTy_(key, v, btn) {   // 📥/🚪/📥🚪 نوع التسجيل في صندوق الأوامر
+  var A = admAct_[key]; if (!A) return; A.ty = v;
+  var bar = document.getElementById('actTyBar_' + key); if (bar) Array.prototype.forEach.call(bar.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === btn); });
+  ['actTL1_', 'actTW2_'].forEach(function (pf) { var el = document.getElementById(pf + key); if (el) el.style.display = v === 'both' ? '' : 'none'; });
 }
 function admActCks_(key) { return Array.prototype.slice.call(document.querySelectorAll('.ak_' + key)); }
 function admActCnt_(key) { var el = document.getElementById('actN_' + key); if (el) el.textContent = admActCks_(key).filter(function (c) { return c.checked; }).length + ' معلَّم'; }
@@ -2492,7 +2499,7 @@ function admActGo_(key, how) {
   var A = admAct_[key]; if (!A || admBpBusy_) return;
   var sel = admActCks_(key).filter(function (c) { return c.checked; }).map(function (c) { return A.rows[+c.getAttribute('data-k')]; });
   if (!sel.length) { admMsg('علّم على الأسماء الأول.', true); return; }
-  var tp = A.o.type === 'out' ? 'انصراف' : 'حضور', prog = document.getElementById('actP_' + key), t = admVal_('actT_' + key);
+  var ty = A.ty || A.o.type || 'in', tp = admTypesTxt_(ty), prog = document.getElementById('actP_' + key), t = admVal_('actT_' + key), t2 = admVal_('actT2_' + key);
   var fin = function (sm, bad) { admBpBusy_ = false; admMsg(sm, bad); if (prog) prog.textContent = sm; if (A.o.done) setTimeout(A.o.done, 1200); };
   if (how === 'abs' || how === 'code') {
     var code = how === 'abs' ? 'غياب' : admVal_('actC_' + key), lbl = { 'غياب': '🚫 غياب', 'إ': '📄 إذن يوم', 'إ2': '🕐 إذن ساعتين', 'إ4': '🕓 إذن 4 ساعات', 'إجازة': '🏖️ إجازة' }[code] || code;
@@ -2502,13 +2509,21 @@ function admActGo_(key, how) {
     return;
   }
   if (how === 'custom' && !/^\d{1,2}:\d{2}$/.test(t)) { admMsg('اكتب الوقت الأول.', true); return; }
+  if (how === 'custom' && ty === 'both' && !/^\d{1,2}:\d{2}$/.test(t2)) { admMsg('اكتب وقت الانصراف.', true); return; }
   var items = [], noF = [];
-  sel.forEach(function (r) { var it = { name: r.name, type: A.o.type, date: r.date }; if (how === 'first') { if (!r.first) { noF.push(r.name); return; } it.time = r.first; } items.push(it); });
+  sel.forEach(function (r) {
+    (ty === 'both' ? ['in', 'out'] : [ty]).forEach(function (tt) {
+      var it = { name: r.name, type: tt, date: (tt === 'in' ? r.dIn : r.dOut) || r.date };
+      if (how === 'custom') it.time = tt === 'out' && ty === 'both' ? t2 : t;
+      if (how === 'first') { var f = (tt === 'in' ? r.fi : r.fo) || (tt === A.o.type ? r.first : ''); if (!f) { noF.push(r.name + (ty === 'both' ? (tt === 'in' ? ' (حضور)' : ' (انصراف)') : '')); return; } it.time = f; }
+      items.push(it);
+    });
+  });
   if (!items.length) { admMsg('مفيش ضغطات للأسماء دي النهارده — استخدم الميعاد الافتراضي أو وقت تختاره.', true); return; }
-  var wd = { first: 'بوقت أول ضغطة لكل واحد', 'default': 'بالميعاد الافتراضي', now: 'بالوقت الحالي', custom: 'الساعة ' + t }[how];
-  if (!confirm((A.o.edit ? 'تعديل ' : 'تسجيل ') + tp + ' ' + wd + ' لـ ' + items.length + ' اسم؟' + (noF.length ? '\n(' + noF.length + ' ملهمش ضغطة هيتسابوا: ' + noF.slice(0, 6).join('، ') + ')' : ''))) return;
+  var wd = { first: 'بوقت أول ضغطة لكل واحد', 'default': 'بالميعاد الافتراضي', now: 'بالوقت الحالي', custom: ty === 'both' ? 'حضور ' + t + ' وانصراف ' + t2 : 'الساعة ' + t }[how];
+  if (!confirm((A.o.edit ? 'تعديل ' : 'تسجيل ') + tp + ' ' + wd + ' لـ ' + (ty === 'both' ? sel.length + ' اسم (' + items.length + ' خانة)' : items.length + ' اسم') + '؟' + (noF.length ? '\n(' + noF.length + ' ملهمش ضغطة هيتسابوا: ' + noF.slice(0, 6).join('، ') + ')' : ''))) return;
   admBpBusy_ = true; if (prog) prog.style.display = '';
-  admBulkRun_(items, function (ch) { return { items: ch, mode: how === 'first' ? 'first' : how, time: t, note: '☑️ من ' + (A.o.src || 'لوحة الريّسين') }; }, prog, function (R) {
+  admBulkRun_(items, function (ch) { return { items: ch, mode: (how === 'first' || how === 'custom') ? 'first' : how, time: t, noMove: ty === 'both' ? 1 : 0, note: '☑️ من ' + (A.o.src || 'لوحة الريّسين') }; }, prog, function (R) {
     var bad = R.fails.length || R.left.length;
     fin((bad ? '⚠️ ' : '✅ ') + 'اتسجل ' + (R.ok + R.already) + ' من ' + items.length + (R.fails.length ? ' — فشل: ' + R.fails.slice(0, 6).join(' | ') : '') + (R.left.length ? ' — فاضل: ' + R.left.slice(0, 6).join('، ') : ''), bad);
   });
@@ -2525,8 +2540,16 @@ function admRenderLdb_() {
     admLdbPaint_();
   });
 }
+// 🌙 حضور شيفت امبارح (اللي لسه مفتوح) بيتحسب حضور «النهارده» لحد 10 الصبح بس — بعدها الليلة الجديدة لها حضور لوحدها
+function admLdbPrevOld_(r) { return !!r.inPrev && !(admLdb_.d && admLdb_.d.past) && new Date().getHours() >= 10; }
+var LDB_RANK_ = { rej: 0, pend: 1, wait: 2, none: 3, ok: 4 };
 function admLdbCls_(r, ph) {   // '' = مش محسوب (إجازة/إذن، أو انصراف لواحد ماحضرش)
-  var done = ph === 'in' ? r.inT : r.outT;
+  if (ph === 'both') {   // 📥🚪 الاتنين: أسوأ حالة فيهم
+    var ci = admLdbCls_(r, 'in'), co = admLdbCls_(r, 'out');
+    if (!ci) return co; if (!co) return ci;
+    return LDB_RANK_[ci] <= LDB_RANK_[co] ? ci : co;
+  }
+  var done = ph === 'in' ? (r.inT && !admLdbPrevOld_(r)) : r.outT;
   if (done) return 'ok';
   if (r.day && !r.inT) return '';
   if (ph === 'out' && !r.inT) return '';
@@ -2539,7 +2562,7 @@ function admLdbCls_(r, ph) {   // '' = مش محسوب (إجازة/إذن، أو
 function admLdbIn_(r, g) { return g === 'all' || (g.indexOf('L:') === 0 ? (r.leader || '—') === g.slice(2) : r.dept === g); }
 function admLdbPaint_() {
   var S = admLdb_, d = S.d; if (!d) return;
-  var ph = S.ph, tp = ph === 'in' ? 'حضور' : 'انصراف', q = admNorm_(S.q || '');
+  var ph = S.ph, tp = admTypesTxt_(ph), q = admNorm_(S.q || '');
   var cnt = function (g) { var c = { rej: 0, pend: 0, wait: 0, ok: 0, none: 0, lv: 0 }; d.rows.forEach(function (r) { if (!admLdbIn_(r, g)) return; var k = admLdbCls_(r, ph); if (k) c[k]++; else if (r.day && !r.inT) c.lv++; }); return c; };
   var leaders = {}; d.rows.forEach(function (r) { leaders[r.leader || '—'] = 1; });
   var groups = [['all', '👥 الكل'], ['نهاري', '☀️ نهاري'], ['ليلي', '🌙 ليلي'], ['إدارة', '🏢 إدارة']].concat(Object.keys(leaders).sort().map(function (l) { return ['L:' + l, '👷 ' + (l === '—' ? 'من غير ريّس' : l)]; }));
@@ -2549,7 +2572,7 @@ function admLdbPaint_() {
   var dayBar = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;background:' + (d.past ? '#fef3c7' : '#f1f5f9') + ';border-radius:10px;padding:6px">📅 <input type="date" value="' + esc_(d.date) + '" max="' + tdyS + '" onchange="admLdb_.day=(this.value&&this.value<\'' + tdyS + '\')?this.value:\'\';admLdb_.box=\'\';admRenderLdb_()" style="width:auto">' +
     (d.past ? '<button class="chip on" onclick="admLdb_.day=\'\';admLdb_.box=\'\';admRenderLdb_()">↩️ النهارده</button><span class="jb">بتتفرج على يوم فات — التسجيل والتعديل من هنا بيتعمل على اليوم ده</span>' : '<span class="jb">اختار تاريخ علشان تشوف يوم فات</span>') + '</div>';
   var h = dayBar + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>👥 لوحة الريّسين — ' + esc_(d.date) + '</b> <span class="jb">آخر تحديث ' + esc_(d.at) + '</span> <button class="chip" onclick="admRenderLdb_()">🔄 تحديث</button></div>' +
-    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="chip' + (ph === 'in' ? ' on' : '') + '" onclick="admLdb_.ph=\'in\';admLdb_.box=\'\';admLdbPaint_()">✅ حضور</button><button class="chip' + (ph === 'out' ? ' on' : '') + '" onclick="admLdb_.ph=\'out\';admLdb_.box=\'\';admLdbPaint_()">🚪 انصراف</button></div>' +
+    '<div style="display:flex;gap:6px;margin-bottom:6px"><button class="chip' + (ph === 'in' ? ' on' : '') + '" onclick="admLdb_.ph=\'in\';admLdb_.box=\'\';admLdbPaint_()">✅ حضور</button><button class="chip' + (ph === 'out' ? ' on' : '') + '" onclick="admLdb_.ph=\'out\';admLdb_.box=\'\';admLdbPaint_()">🚪 انصراف</button><button class="chip' + (ph === 'both' ? ' on' : '') + '" onclick="admLdb_.ph=\'both\';admLdb_.box=\'\';admLdbPaint_()">📥🚪 الاتنين</button></div>' +
     '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">' + groups.map(function (g) { var c = cnt(g[0]), bad = c.rej + c.pend + c.wait + c.none; return '<button class="chip' + (S.g === g[0] ? ' on' : '') + '" onclick="admLdb_.g=\'' + esc_(g[0]).replace(/'/g, "\\'") + '\';admLdb_.box=\'\';admLdbPaint_()">' + esc_(g[1]) + (bad ? ' <b style="color:#b91c1c">' + bad + '</b>' : ' ✅') + '</button>'; }).join('') + '</div>';
   h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';
   LDB_BOX_.forEach(function (x, ix) {
@@ -2562,10 +2585,25 @@ function admLdbPaint_() {
     if (!admLdbIn_(r, S.g) || admLdbCls_(r, ph) !== S.box) return;
     if (q && admNorm_(r.name).indexOf(q) === -1) return;
     var a = ph === 'in' ? r.ai : r.ao, sub = esc_(r.dept || '') + (r.leader ? ' · 👷 ' + esc_(r.leader) : '');
+    var pOld = admLdbPrevOld_(r), dIn = (r.inPrev && !pOld) ? d.yest : d.date, dOut = r.inPrev ? d.yest : d.date;
+    var fi = r.ai && r.ai.first || '', fo = r.ao && r.ao.first || '';
+    if (ph === 'both') {
+      var st = function (tt) {
+        var k = admLdbCls_(r, tt), aa = tt === 'in' ? r.ai : r.ao, tm = tt === 'in' ? r.inT : r.outT;
+        if (k === 'ok') return '<b style="color:#166534">✔ ' + esc_(hhmm_(tm)) + '</b>' + (tt === 'in' && r.inPrev ? ' 🌙 امبارح' : '');
+        if (!k) return tt === 'out' ? '—' : esc_(r.dayLbl || r.day || '—');
+        if (k === 'none') return '<span style="color:#6b21a8">🙈 ماضغطش</span>' + (tt === 'in' && pOld ? ' <span class="jb">(حضور امبارح ' + esc_(hhmm_(r.inT)) + ' من غير انصراف)</span>' : '');
+        return '<span style="color:' + (k === 'rej' ? '#b91c1c' : k === 'pend' ? '#92400e' : '#3730a3') + '">' + (k === 'rej' ? '❌' : k === 'pend' ? '⚠️' : '⏳') + ' ضغط ' + (aa ? aa.n : 0) + ' مرة' + (aa && aa.first ? '، أول ' + esc_(aa.first) : '') + '</span>' + (aa && aa.lm && k !== 'wait' ? ' <span class="jb">' + esc_(aa.lm) + '</span>' : '');
+      };
+      sub += '<div>📥 حضور: ' + st('in') + '</div><div>🚪 انصراف: ' + st('out') + '</div>';
+      rows.push({ name: r.name, sub: sub, first: fi, fi: fi, fo: fo, date: dIn, dIn: dIn, dOut: dIn });   // الاتنين = نفس الشيفت
+      return;
+    }
+    if (ph === 'in' && pOld && S.box !== 'ok') sub += ' · <span class="jb">🌙 حضور امبارح ' + esc_(hhmm_(r.inT)) + ' من غير انصراف</span>';
     if (S.box === 'ok') sub += ' · <b style="color:#166534">✔ ' + esc_(hhmm_(ph === 'in' ? r.inT : r.outT)) + '</b>' + (r.inPrev ? ' 🌙 شيفت امبارح' : '') + (r.rp && r.rp[ph] ? ' · <b style="color:#b45309">📣 بلاغ ريّس ' + esc_(r.rp[ph]) + '</b>' : '');
     else if (S.box === 'none') sub += ' · ماضغطش ولا مرة';
     else if (a) sub += ' · ضغط ' + a.n + ' مرة — أول ضغطة <b>' + esc_(a.first) + '</b>، آخر ' + esc_(a.last) + (a.lm && S.box !== 'wait' ? '<div style="color:' + (S.box === 'rej' ? '#b91c1c' : '#92400e') + '">' + (S.box === 'rej' ? 'السبب: ' : '⚠️ ') + esc_(a.lm) + '</div>' : '');
-    rows.push({ name: r.name, sub: sub, first: a ? a.first : '', date: r.inPrev ? d.yest : d.date });
+    rows.push({ name: r.name, sub: sub, first: a ? a.first : '', fi: fi, fo: fo, date: ph === 'in' ? dIn : dOut, dIn: dIn, dOut: dOut });
   });
   var bx = LDB_BOX_.filter(function (x) { return x[0] === S.box; })[0];
   h += '<div class="adm-sec">' + bx[1] + ' — ' + tp + ' (' + rows.length + ')</div>' + admActHtml_('ldb', rows, { type: ph, edit: S.box === 'ok', src: 'لوحة الريّسين', done: admRenderLdb_ });
@@ -6390,7 +6428,7 @@ function renderLeaderPanel_(box) {
   // الكشف (السيرفر) = المرجع لـ «وصلت» و«لسه ماسجلوش»
   var okL = [], waitL = [], noneL = [], seen = {};
   if (bd) bd.rows.forEach(function (r) {
-    var done = ph === 'in' ? (!!r.inT && !r.inPrev) : !!r.outT, tm = ph === 'in' ? r.inT : r.outT;   // 🌙 حضور شيفت امبارح مش حضور النهارده
+    var done = ph === 'in' ? (!!r.inT && !(r.inPrev && new Date().getHours() >= 10)) : !!r.outT, tm = ph === 'in' ? r.inT : r.outT;   // 🌙 حضور شيفت امبارح بيتحسب لحد 10 الصبح بس
     if (done) { seen[r.name] = 1; okL.push({ name: r.name, t: hhmm_(tm), code: okH[r.name] ? okH[r.name].code : '' }); delete busy[r.name]; return; }
     if (okH[r.name]) return;
     if (r.day && !r.inT) return;                    // إجازة / إذن
