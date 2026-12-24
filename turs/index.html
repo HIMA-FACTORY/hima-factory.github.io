@@ -209,6 +209,7 @@ input,select,textarea{min-height:42px;padding:8px 10px}
 .mlast{grid-area:last;color:var(--mute);line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.mside{grid-area:side;font-size:14px;color:var(--ink);font-weight:600;line-height:1.35}.mside .mnm{font-weight:400;color:var(--mute)}.mclock{grid-area:clock;font-size:17px!important;white-space:nowrap}
 #live .mck{grid-template-columns:minmax(0,1fr)!important;gap:10px}#live .mckt{padding:8px 10px;border-radius:14px;background:#fff}#live .mckt>b{font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
 .mbadge{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}.mbadge.late{background:#fdecea;color:#c62828}.mbadge.soon{background:#fff3e0;color:#b26a00}.mbadge.bad{background:#fdecea;color:#c62828}.mbadge.ok{background:#e8f5e9;color:#2e7d32}.mbrow{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:8px}.mbrow .btn{min-height:56px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;line-height:1.1}.mbrow .btn small{font-size:11.5px;font-weight:700;margin-top:2px}#live.ckmin .mckt.allok{display:none}#mtg{margin-bottom:4px}#mtg button{font-weight:800}#mt{background:#f4f7f5;border-radius:10px;padding:4px}@media print{.nopub{display:none!important}}.ibox .ibr{display:flex;gap:8px;padding:6px 4px;border-top:1px dashed #e0e4e1;font-size:13.5px;line-height:1.5}.ibox .ibr.new{background:#fffde7}.ibox .ibr.hot{border-right:3px solid #c62828;padding-right:6px}.ibox .ibt{font-weight:800;min-width:42px;color:#1b5e20}.ibox .ibx{flex:1}.ibs{font-size:12.5px;border-radius:6px;padding:1px 6px}.ibs.warn{background:#fff3e0;color:#e65100}.ibs.bad{background:#fdecea;color:#c62828}.ibs.good{background:#e8f5e9;color:#2e7d32}.mbadge.idle{background:#f1f1ee;color:#777}.mbadge.early{background:#f1f1ee;color:#616161}.mbadge.due{background:#fff3e0;color:#e65100;border:1px solid #ef6c00}.mbadge.soon{background:#fffde7;color:#8a6d00;border:1px solid #f9a825}.mbs{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:70%}.mbs .mbadge{white-space:normal;text-align:center}.mrow.early .mclock{color:#757575!important}.mrow.soon:not(.due){background:#fffde7;border-radius:6px}.mrow.soon:not(.due) .mclock{color:#8a6d00!important}.mrow.due{background:#fff3e0;border-radius:6px;box-shadow:inset 0 0 0 2px #ef6c00}.mrow.due .mclock{color:#e65100!important}.mrow.late{box-shadow:inset 0 0 0 2px #c62828}
+.banner .also{margin:4px 0 2px;font-size:14px;font-weight:700;line-height:1.5}.banner .also div{background:rgba(255,255,255,.18);border-radius:8px;padding:2px 8px;margin-top:3px}
 .rchip{border-radius:999px;padding:1px 10px;font-weight:700;font-size:12.5px}.rchip.good{background:#e8f5e9;color:#2e7d32}.rchip.warn{background:#fff3e0;color:#b26a00}.rchip.bad{background:#fdecea;color:#c62828}.rchip.none{background:#f1f1ee;color:#777}
 .mrow.late .mside,.mrow.late .mlast{color:#c62828}.good{color:#2e7d32}.warn{color:#b26a00}.bad{color:#c62828}
 .mlast.good,.mlast.warn,.mlast.bad{font-weight:700}
@@ -1161,7 +1162,7 @@ function rtModal(kind){const M=RT[kind],ms=Object.keys(M),R=kind==='رول',w=R?
  fill();applyFx('ref',[v('#rm')||ms[0]]);$('#modal').addEventListener('click',()=>setTimeout(()=>{const m0=v('#rm')||ms[0];fill();if($('#ref')&&$('#ref').dataset.m!==m0){$('#ref').dataset.m=m0;applyFx('ref',[m0])}},0))}
 /* ---------- تسليم واستلام الوردية بين المشغلين ---------- */
 const OPST=['شغال طبيعي','شغال جزئي','شغال ريتور بس','شغال بدون إنتاج','واقف','مقفول'];
-function stNow(s){const C=classify(s);return s.line==='ينتج'?(retOnly(s)?'شغال ريتور بس':partOpen(s).length?'شغال جزئي':'شغال طبيعي'):s.line==='إقلاع'?'إقلاع':s.line==='بدون إنتاج'?'شغال بدون إنتاج':s.line==='واقف'?'واقف':'مقفول'}
+function stNow(s){const C=classify(s);return s.line==='ينتج'?([retOnly(s)?'شغال ريتور بس':yOpen(s)?'شغال — حبة صفراء':'',partOpen(s).length?'جزئي':''].filter(Boolean).join(' + ').replace(/^جزئي$/,'شغال جزئي')||'شغال طبيعي'):s.line==='إقلاع'?'إقلاع':s.line==='بدون إنتاج'?'شغال بدون إنتاج':s.line==='واقف'?'واقف':'مقفول'}
 function openSum(s){return (s.open||[]).map(o=>(o.type==='وقفة ماكينة'?'ماكينة واقفة':o.type)+(o.mach?' '+o.mach:'')).join('، ')}
 function renderOpHand(){const b=$('#ophand');if(!b)return;const H=D.opHand||{},inn=H['استلام وردية'],out=H['تسليم وردية'],cu=D.cur||{},myIn=inn&&sameShift(inn),myOut=out&&sameShift(out),prev=out&&!myOut?out:null;
  b.innerHTML=`<div style="margin-bottom:10px"><div class="lbl">📥 استلام الوردية</div>${myIn?`<p class="note" style="margin:4px 0"><b class="${/مختلف/.test(inn.level)?'bad':'good'}">${/مختلف/.test(inn.level)?'❌':'✅'} ${esc(inn.level)}</b>${inn.note?' — '+ftx(inn.note):''} · ${hm(inn.at)}</p>`:`${prev?`<p class="note" style="margin:4px 0">اتسلّمت: <b>${esc(prev.level)}</b>${prev.note?' — '+ftx(prev.note):''}${prev.by?' · من '+esc(prev.by):''}</p>`:'<p class="note" style="margin:4px 0">الوردية اللي قبلك ما سجّلتش تسليم.</p>'}<div class="ckbtns" style="grid-template-columns:1fr 1fr"><button type="button" class="ckb ckb0" data-oh="ok">✅ استلمت ${prev?'زي ما اتسلّم':'— المصنع '+esc(stNow(D.state||{}))}</button><button type="button" class="ckb ckb2" data-oh="diff">❌ استلمت مختلف</button></div>`}</div>
@@ -1405,7 +1406,7 @@ function renderOpen(){if($('#ophand'))setTimeout(renderOpHand,0);
  const bn=ROLE==='master'?null:stableHTML($('#banner'));
  if(bn){const part=(s.open||[]).some(o=>['وقفة ماكينة','طاقة مخفضة','حل بديل مؤقت'].includes(o.type));
   const C0=classify(s),c=CLS_BANNER[C0.cls],t=CLS_ICON[C0.cls]+' '+C0.k;
-  bn.className='banner '+c;const L=liveLines(s);bn.innerHTML=`${shiftTag()}<b>${t}</b><small>${L.join(' · ')}</small>${presLine()}`}
+  bn.className='banner '+c;const L=liveLines(s);bn.innerHTML=`${shiftTag()}<b>${t}</b>${alsoH(C0)}<small>${L.join(' · ')}</small>${presLine()}`}
  const main=$('#main');
  if(main){const B=(c,a,t,sub)=>`<button class="st ${c}" data-m="${a}"><b>${t}</b><small>${sub}</small></button>`;
   main.innerHTML=s.line==='متوقف'?B('c-run','start','▶ تشغيل المصنع','الماكينات بدأت تدور')
@@ -2196,6 +2197,7 @@ function dock(main){let d=$('#dock');if(!d){d=document.createElement('div');d.id
  d.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>OPA[b.dataset.dm]())}
 /* نفس البيانات بالظبط عند المشغل والمدير */
 /* آخر تغيير حقيقي في الحالة (تشغيل/وقفة أو حبة صفراء وتعديلها أو ريتور أو طاقة مخفضة...) — وقته واللي عمله */
+const alsoH=C=>(C&&C.also||[]).length?`<div class="also">${C.also.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:'';
 const ST_OV=['بداية حبة صفراء','طاقة مخفضة','حل بديل مؤقت','بداية ريتور','بداية مفوضية'];
 function stEff(s){let e={at:+s.since||0,by:s.by||'',shift:s.shift};(s.open||[]).forEach(o=>{if(!ST_OV.includes(o.type))return;const at=+(o.edAt||o.since)||0;if(at>e.at)e={at,by:(o.edAt?o.edBy:o.by)||'',shift:''}});return e}
 function liveLines(s){
@@ -2226,11 +2228,18 @@ function classify(s){
  const c=s.stopCause||'';
  if((s.line==='متوقف'||s.line==='واقف'||s.line==='بدون إنتاج')&&(PLANC.includes(c)||planActive()))return{k:'توقف مخطط — '+(PLANC.includes(c)?c:planActive().why),sub:'مش وقت ضايع',cls:'plan'};
  if(s.line==='ينتج'){const part=partOpen(s),ms=(s.open||[]).filter(o=>o.type==='وقفة ماكينة'),pw=(s.open||[]).find(o=>o.type==='حدث كهرباء');
-  if(retOnly(s))return{k:'♻ المصنع شغال ريتور بس (من غير بادي)',sub:'≈ '+(+(D.retOnlyPct??40))+'% من الطاقة',cls:'yel',items:part};
-  const yo=yOpen(s);if(yo)return{k:'شغال — 🟡 حبة صفراء '+(yo.cause||'')+' · الخارج '+(yo.effect==='ريتور'?'♻ ريتور':'📦 امبلاج'),sub:yo.effect==='ريتور'?'الإنتاج رايح مخزن الريتور':'الإنتاج نهائي',cls:'yel',items:part};
-  if(part.length)return{k:'المصنع شغال جزئي',sub:'≈ '+(100-Math.min(100,part.reduce((a,o)=>{const ms=String(o.mach||'').split(' + ').filter(Boolean);return a+(ms.length?ms.reduce((s2,k)=>s2+mfx(k).pct,0):(D.partialPct||50))},0)))+'% من الطاقة — '+part.map(o=>o.mach||o.cause||o.type).join('، '),cls:'yel',items:part};
-  if(pw)return{k:'المصنع شغال — مع تذبذب كهرباء',sub:pw.cause,cls:'yel',items:[pw]};
-  return{k:'المصنع شغال طبيعي',sub:ms.length?'ماكينة واقفة من غير تأثير: '+ms.map(o=>o.mach).join('، '):'',cls:'run',items:ms}}
+  const pPct=()=>100-Math.min(100,part.reduce((a,o)=>{const ms=String(o.mach||'').split(' + ').filter(Boolean);return a+(ms.length?ms.reduce((s2,k)=>s2+mfx(k).pct,0):(D.partialPct||50))},0));
+  /* ➕ الحالات اللي شغالة مع الحالة الأساسية: كل واحدة في سطر بوقت بدايتها (مفيش حالة بتخفي التانية) */
+  const ALS=main=>{const L=[];if(main!=='part'&&part.length)L.push('⚙ وكمان شغال جزئي ≈ '+pPct()+'% من الطاقة — '+part.map(o=>(o.mach||o.cause||o.type)+(o.cause&&o.mach?' ('+o.cause+')':'')+' · من '+hm(o.since)).join('، '));
+   if(main!=='pw'&&pw)L.push('⚡ وكمان تذبذب كهرباء'+(pw.cause?' — '+pw.cause:'')+' · من '+hm(pw.since));
+   (s.open||[]).filter(o=>o.type==='بداية مفوضية').forEach(o=>L.push('🟡 وكمان مفوضية'+(o.cause?' — '+o.cause:'')+' · من '+hm(o.since)));
+   (s.open||[]).filter(o=>o.type==='بداية ريتور').forEach(o=>L.push('♻ وكمان ريتور مع البادي'+(o.mach?' — '+o.mach:'')+' · من '+hm(o.since)));
+   if(ms.length)L.push('🔧 ماكينة واقفة من غير تأثير: '+ms.map(o=>o.mach+' · من '+hm(o.since)).join('، '));return L};
+  if(retOnly(s))return{k:'♻ المصنع شغال ريتور بس (من غير بادي)',sub:'≈ '+(+(D.retOnlyPct??40))+'% من الطاقة',cls:'yel',items:part,also:ALS('ret')};
+  const yo=yOpen(s);if(yo)return{k:'شغال — 🟡 حبة صفراء '+(yo.cause||'')+' · الخارج '+(yo.effect==='ريتور'?'♻ ريتور':'📦 امبلاج'),sub:yo.effect==='ريتور'?'الإنتاج رايح مخزن الريتور':'الإنتاج نهائي',cls:'yel',items:part,also:ALS('y')};
+  if(part.length)return{k:'المصنع شغال جزئي',sub:'≈ '+pPct()+'% من الطاقة — '+part.map(o=>o.mach||o.cause||o.type).join('، '),cls:'yel',items:part,also:ALS('part')};
+  if(pw)return{k:'المصنع شغال — مع تذبذب كهرباء',sub:pw.cause,cls:'yel',items:[pw],also:ALS('pw')};
+  {const A=ALS('n').filter(x=>!/^🔧/.test(x));return{k:'المصنع شغال طبيعي',sub:ms.length?'ماكينة واقفة من غير تأثير: '+ms.map(o=>o.mach).join('، '):'',cls:'run',items:ms,also:A}}}
  if(s.line==='إقلاع')return{k:'إقلاع — مستني أول أرز',cls:'start'};
  if(s.line==='بدون إنتاج')return{k:'المصنع شغال بدون إنتاج',sub:c||'—',cls:'idle'};
  if(s.line==='متوقف'&&(!c||c==='آخر الوردية'||c==='خلص البادي'))return{k:'المصنع مقفول',sub:c||'مفيش تشغيل',cls:'off'};
@@ -2254,7 +2263,7 @@ function live(s){
  const covWN=r=>{const c=COV()[r];if(!c||c===r)return '';const n=typeof onShift==='function'?onShift(c):[];return n.length?n.join('، '):String(RLBL[c]||'').replace(/^\S+\s/,'')};
  const covTag=r=>{const c=COV()[r];return !r||c===r?'':c?' <small style="color:#1565c0">🎛 مع '+esc(String(RLBL[c]||'').replace(/^\S+\s/,''))+'</small>':' <small style="color:#78909c">⏸ موقوفة</small>'};
  try{inboxRender()}catch(e){}
- const BN=`<div class="banner ${CLS_BANNER[C.cls]}" style="margin-bottom:8px">${shiftTag()}<b>${CLS_ICON[C.cls]} ${esc(C.k)}</b><small>${s.since?liveLines(s).join(' · '):'لسه مفيش تسجيلات'}</small>${presLine()}</div>`;if($('#mstat')){$('#mstat').innerHTML=BN;mBtns()}
+ const BN=`<div class="banner ${CLS_BANNER[C.cls]}" style="margin-bottom:8px">${shiftTag()}<b>${CLS_ICON[C.cls]} ${esc(C.k)}</b>${alsoH(C)}<small>${s.since?liveLines(s).join(' · '):'لسه مفيش تسجيلات'}</small>${presLine()}</div>`;if($('#mstat')){$('#mstat').innerHTML=BN;mBtns()}
  $('#live').innerHTML=`${$('#mstat')?'':BN}
  <div class="card mnow"><section data-lv="now">${pw}
  ${items.length?`<div class="open" style="margin-top:0">${items.map(o=>`<div><span><b>${esc(o.type)}</b>${o.mach?' · '+esc(o.mach):''}${o.cause?' · '+esc(o.cause):''}${o.effect?' · '+esc(o.effect):''}${o.note?' — '+ftx(o.note):''}</span><small>من ${hm(o.since)}${o.by?whoS({by:o.by,at:o.since,shift:o.shift}):''}</small></div>`).join('')}</div>`:''}
@@ -2552,7 +2561,7 @@ function tsHtml(R){const{g,yl}=tsGroup(R.tot),sum=ks=>ks.reduce((a,k)=>a+(g[k]||
  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${box(hmin(SHM),'⏰ ساعات الوردية ('+NS+' وردية'+(NS?' × '+hmin(SHM/NS):'')+') = 100%','#eef3ef')}${box(hmin(work)+' · '+pc(work),'⚙ وقت التشغيل (من غير المقفول والمخطط)')}${box(hmin(ok)+' · '+pc(ok),'✅ وقت محسوب (منتج نهائي)','#e8f5e9')}${box(hmin(bad)+' · '+pc(bad),'❌ وقت ضايع','#fdecea')}${box(hmin(rw)+' · '+pc(rw),'♻ وقت ضايع بسبب الريتور','#f3e5f5')}</div>
  <div style="border:1px solid #e1bee7;background:#faf5fb;border-radius:8px;padding:6px 10px;margin-bottom:10px;font-size:13px">♻ <b>الريتور:</b> طالع ريتور وقت الحبة الصفرا <b>${hmin(g.yret)}</b> + إعادة تشغيل «ريتور بس» <b>${hmin(g.retonly)}</b> = <b>${hmin(rw)}</b></div>
  <table style="border-collapse:collapse;width:100%;font-size:13px;margin-bottom:10px"><tr><th style="${th}">الحالة</th><th style="${th}">الوقت</th><th style="${th}">من ساعات الوردية</th><th style="${th};width:34%"></th></tr>`;
- TSK.forEach(([k,l,typ,c])=>{const m=g[k]||0;if(!m)return;const w=SHM?Math.round(m/SHM*100):0;h+=`<tr><td style="${td};font-weight:700">${l}${typ==='waste'?' <small style="color:#c62828">(ضايع)</small>':typ==='ok'?' <small style="color:#2e7d32">(محسوب)</small>':''}</td><td style="${td};white-space:nowrap">${hmin(m)}</td><td style="${td}">${pc(m)}</td><td style="${td}"><div style="height:10px;border-radius:5px;background:${c};width:${Math.max(2,w)}%"></div></td></tr>`});
+ TSK.forEach(([k,l,typ,c])=>{const m=g[k]||0;if(!m)return;const w=SHM?Math.round(m/SHM*100):0;const ov=(R.ovr||{})[k]||0;h+=`<tr><td style="${td};font-weight:700">${l}${ov?' <small style="color:#ef6c00;font-weight:700">(منها '+hmin(ov)+' ومعاها ⚙ طاقة مخفضة)</small>':''}${typ==='waste'?' <small style="color:#c62828">(ضايع)</small>':typ==='ok'?' <small style="color:#2e7d32">(محسوب)</small>':''}</td><td style="${td};white-space:nowrap">${hmin(m)}</td><td style="${td}">${pc(m)}</td><td style="${td}"><div style="height:10px;border-radius:5px;background:${c};width:${Math.max(2,w)}%"></div></td></tr>`});
  h+='</table>';
  if(yl.ypkg||yl.yret){const L=['بسيطة','متوسطة','كتير'];h+=`<div style="font-weight:800;margin:6px 0 4px">🟡 الحبة الصفرا بالتفصيل</div><table style="border-collapse:collapse;width:100%;font-size:13px;margin-bottom:10px"><tr><th style="${th}">الكمية</th><th style="${th}">📦 امبلاج (محسوب)</th><th style="${th}">♻ ريتور (ضايع)</th><th style="${th}">الإجمالي</th></tr>${L.map(l=>{const a=(yl.ypkg||{})[l]||0,b=(yl.yret||{})[l]||0;return a||b?`<tr><td style="${td};font-weight:700">${l}</td><td style="${td}">${a?hmin(a):'—'}</td><td style="${td}">${b?hmin(b):'—'}</td><td style="${td}">${hmin(a+b)}</td></tr>`:''}).join('')}</table>`}
  h+=tsWhy(R,th,td,SHM,bad);
@@ -2563,7 +2572,7 @@ function tsHtml(R){const{g,yl}=tsGroup(R.tot),sum=ks=>ks.reduce((a,k)=>a+(g[k]||
 function tsText(R){const{g,yl}=tsGroup(R.tot),sum=ks=>ks.reduce((a,k)=>a+(g[k]||0),0),all=Object.values(g).reduce((a,b)=>a+b,0),work=all-sum(['plan','off']),SHM=(R.shifts||[]).reduce((a,x)=>a+x.mins,0)||all,NS=(R.shifts||[]).length,pc=m=>SHM?Math.round(m/SHM*1000)/10+'%':'—';
  const ok=sum(TSK.filter(x=>x[2]==='ok').map(x=>x[0])),bad=sum(TSK.filter(x=>x[2]==='waste').map(x=>x[0])),rw=sum(['yret','retonly']),per=R.from===R.to?rD(R.from):rD(R.from)+' ← '+rD(R.to);
  let t=`*⏱ تحليل الوقت — ${R.per||''}*\nالفترة: ${per}${R.shift?' · '+R.shift:''}\n\n⏰ ساعات الوردية: ${hmin(SHM)} (${NS} وردية) = 100%\nوقت التشغيل: ${hmin(work)} (${pc(work)})\n✅ محسوب: ${hmin(ok)} (${pc(ok)})\n❌ ضايع: ${hmin(bad)} (${pc(bad)})\n♻ ضايع بسبب الريتور: ${hmin(rw)} (${pc(rw)})\n   - طالع ريتور (حبة صفرا): ${hmin(g.yret)}\n   - ريتور بس: ${hmin(g.retonly)}\n\n*بالتفصيل:*\n`;
- TSK.forEach(([k,l,typ])=>{if(g[k])t+=`${l}: ${hmin(g[k])} (${pc(g[k])})\n`});
+ TSK.forEach(([k,l,typ])=>{if(g[k])t+=`${l}: ${hmin(g[k])} (${pc(g[k])})${(R.ovr||{})[k]?' — منها '+hmin(R.ovr[k])+' ومعاها ⚙ طاقة مخفضة':''}\n`});
  if(yl.ypkg||yl.yret)t+='\n*🟡 الحبة الصفرا:*\n'+['بسيطة','متوسطة','كتير'].map(l=>{const a=(yl.ypkg||{})[l]||0,b=(yl.yret||{})[l]||0;return a||b?`- ${l}: امبلاج ${hmin(a)} · ريتور ${hmin(b)}`:''}).filter(Boolean).join('\n')+'\n';
  const WL=tsWaste(R);if(WL.length)t+='\n*🏆 الوقت الضايع راح فين:*\n'+WL.map(([k,m,n])=>`- ${k}: ${hmin(m)} (${pc(m)})${n?' · '+n+' مرة':''}`).join('\n');const S1=tsAgg((R.events||[]).filter(e=>e.k==='stop'&&e.mach),e=>e.mach);if(S1.length)t+='\n\n*⚙ الوقفات بالماكينة:*\n'+S1.slice(0,8).map(([k,x])=>`- ${k}: ${hmin(x.m)} (${x.n} مرة)`).join('\n');return t.trim()}
 function tsShow(R){const H=tsHtml(R);$('#tsout').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" class="btn" id="tpp">🖨 طباعة / PDF</button><button type="button" class="btn" id="tpi">🖼 صورة</button><button type="button" class="btn" id="tpw" style="background:#25d366">💬 واتساب</button><button type="button" class="btn ghost" id="tpc">📋 نسخ</button></div><div style="overflow-x:auto">${H}</div>`;
