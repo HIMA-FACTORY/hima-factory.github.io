@@ -6607,7 +6607,7 @@ function masterFixAdm_(id, mode) {
   }).withFailureHandler(function () { msg.textContent = 'تعذّر الاتصال. تأكد من الإنترنت.'; msg.className = 'msg err'; })
     .adminCall(admPwD_(), 'punch', { name: x.name, type: x.type, date: date, mode: mode === 'first' || mode === 'custom' ? 'custom' : mode, time: time, strict: true, note: 'إصلاح من «آخر محاولاتي» (أول ضغطة ' + offTimeStr_(ft) + ')' });
 }
-function offlineFlushNow_() { lsSet_('att_flush_lease_v1', 0); offFlushing_ = false; flushQueue_(); }
+function offlineFlushNow_() { if (!offSlots_) { lsSet_('att_flush_lease_v1', 0); offFlushing_ = false; } flushQueue_(); }
 
 /* ============ تسخين الـGPS: الموقع يبقى جاهز قبل ما العامل يضغط ============ */
 var lastPos_ = null, geoWatch_ = null, geoStopT_ = null;
@@ -6732,45 +6732,67 @@ function offHandle_(item, res) {
     }
     if (res && res.ok) { try { var tmM = String(res.message || '').match(/الساعة\s*([\d:]+)/); markBoardLocal_(item.name, item.type, tmM ? tmM[1] : offTimeStr_(item.ts)); } catch (eM) {} }
 }
+// ⚡ 24-12: الرفع بقى 3 طلبات مع بعض (كان واحد ورا واحد): كل تسجيل بياخد ~15 ث في السيرفر، فـ27 اسم كانوا بياخدوا 7 دقايق.
+//    السيرفر بيقفل على العامل نفسه بس، فعمال مختلفين بيتسجلوا مع بعض عادي.
+var OFF_PAR_ = 3, offInfl_ = {}, offSlots_ = 0, offBeat_ = null;
+function offKey_(x) { return x.id || (x.name + '|' + x.type + '|' + x.ts); }
+function offLeaseOn_() { lsSet_('att_flush_lease_v1', Date.now()); if (!offBeat_) offBeat_ = setInterval(function () { if (offSlots_ > 0) lsSet_('att_flush_lease_v1', Date.now()); }, 8000); }
+function offLeaseOff_() { if (offSlots_ > 0) return; clearInterval(offBeat_); offBeat_ = null; offFlushing_ = false; lsSet_('att_flush_lease_v1', 0); }
 function flushQueue_() {
-  if (offFlushing_) return;
   var q = lsGet_(OFF_Q_KEY, []);
   if (!q.length) { renderOffline_(); return; }
   if (navigator.onLine === false) return;
   // قفل مشترك بين أي نسختين مفتوحتين من الصفحة (تطبيق + تبويب المتصفح) — بيتجدد كل 8 ث، فلو الصفحة اتقفلت بيفك بعد 20 ث بس
-  var lease = Number(lsGet_('att_flush_lease_v1', 0)) || 0;
-  if (Date.now() - lease < 20000) { clearTimeout(offRetryT_); offRetryT_ = setTimeout(flushQueue_, Math.max(1000, 20500 - (Date.now() - lease))); return; }
-  lsSet_('att_flush_lease_v1', Date.now());
-  offFlushing_ = true;
-  var beat = setInterval(function () { lsSet_('att_flush_lease_v1', Date.now()); }, 8000);
-  var guard = setTimeout(function () { clearInterval(beat); offFlushing_ = false; }, 100000);
-  // ⚡ دفعة: لحد 8 تسجيلات في رحلة واحدة (أقل لو فيها صور كبيرة)
-  var batch = [], size = 0;
-  for (var i = 0; i < q.length && batch.length < (offBatchOff_ ? 1 : offBatchN_); i++) {
-    var sz = (q[i].photo ? String(q[i].photo).length : 0) + 600;
-    if (batch.length && size + sz > 1500000) break;
-    batch.push(q[i]); size += sz;
+  if (!offSlots_) {
+    var lease = Number(lsGet_('att_flush_lease_v1', 0)) || 0;
+    if (Date.now() - lease < 20000) { clearTimeout(offRetryT_); offRetryT_ = setTimeout(flushQueue_, Math.max(1000, 20500 - (Date.now() - lease))); return; }
   }
+  if (offSlots_ >= OFF_PAR_) return;
+  var avail = q.filter(function (x) { return !offInfl_[offKey_(x)]; });
+  if (!avail.length) return;
+  offFlushing_ = true; offLeaseOn_();
   if (!offTot_ || q.length > offTot_ - offDone_) { offTot_ = q.length + offDone_; }
   offProg_();
-  function finish_() { clearTimeout(guard); clearInterval(beat); offFlushing_ = false; lsSet_('att_flush_lease_v1', 0); }
+  var free = OFF_PAR_ - offSlots_, per = offBatchOff_ ? 1 : Math.max(1, Math.min(offBatchN_, Math.ceil(avail.length / free)));
+  var busyN = {};   // نفس العامل (حضور وانصراف) مايترفعش في طلبين مع بعض
+  Object.keys(offInfl_).forEach(function (k) { busyN[offInfl_[k]] = 1; });
+  while (offSlots_ < OFF_PAR_ && avail.length) {
+    var batch = [], size = 0, rest = [], inB = {};
+    avail.forEach(function (it) {
+      var sz = (it.photo ? String(it.photo).length : 0) + 600;
+      if (batch.length >= per || (busyN[it.name] && !inB[it.name]) || (batch.length && size + sz > 1500000)) { rest.push(it); return; }
+      batch.push(it); size += sz; busyN[it.name] = 1; inB[it.name] = 1;
+    });
+    if (!batch.length) break;
+    avail = rest.filter(function (it) { return !busyN[it.name]; });
+    offSend_(batch);
+  }
+}
+function offSend_(batch) {
+  var keys = batch.map(offKey_);
+  keys.forEach(function (k, i) { offInfl_[k] = batch[i].name; }); offSlots_++;
+  var ended = false, guard = null;
+  function finish_() { if (ended) return false; ended = true; clearTimeout(guard); keys.forEach(function (k) { delete offInfl_[k]; }); offSlots_ = Math.max(0, offSlots_ - 1); offLeaseOff_(); return true; }
+  guard = setTimeout(function () { if (finish_()) flushQueue_(); }, 100000);   // مفيش رد خالص: نحاول تاني
   function netFail_(e) {   // مشكلة شبكة/السيرفر بطيء: الدفعة بتصغر (لحد تسجيل واحد) ونحاول تاني
-    finish_(); offFailN_++; offBatchN_ = Math.max(1, Math.floor(offBatchN_ / 2));
+    if (!finish_()) return;
+    offFailN_++; offBatchN_ = Math.max(1, Math.floor(offBatchN_ / 2));
     offLastErr_ = String((e && e.message) || e || 'مفيش رد').slice(0, 80) + (offFailN_ > 1 ? ' (' + offFailN_ + ' مرات)' : '');
     renderOffline_(); offProg_();
     clearTimeout(offRetryT_); offRetryT_ = setTimeout(flushQueue_, offFailN_ <= 1 ? 3000 : (offFailN_ <= 3 ? 8000 : 15000));
   }
   function done_(results) {
-    finish_(); offFailN_ = 0; offLastErr_ = ''; offBatchN_ = Math.min(6, offBatchN_ + 1);
+    if (!finish_()) return;
+    offFailN_ = 0; offLastErr_ = ''; offBatchN_ = Math.min(6, offBatchN_ + 1);
     batch.forEach(function (it, k) { var r = results[k]; if (!r || r.skip) return; offHandle_(it, r); });
     try { renderAttHist_(); } catch (e) {}
-    if (!lsGet_(OFF_Q_KEY, []).length) { try { loadBoard_(); } catch (e2) {} }
+    if (!lsGet_(OFF_Q_KEY, []).length && !offSlots_) { try { loadBoard_(); } catch (e2) {} }
     flushQueue_();
   }
   if (batch.length > 1) {
     google.script.run.withSuccessHandler(function (arr) { done_(arr || []); }).withFailureHandler(function (e) {
       var m = String((e && e.message) || e || '');
-      if (/غير مسموح|غير موجودة|not found|is not defined/i.test(m)) { offBatchOff_ = true; finish_(); flushQueue_(); return; }   // سيرفر قديم: واحد واحد
+      if (/غير مسموح|غير موجودة|not found|is not defined/i.test(m)) { offBatchOff_ = true; if (finish_()) flushQueue_(); return; }   // سيرفر قديم: واحد واحد
       netFail_(e);
     }).submitBatch(batch.map(function (it) { return { name: it.name, lat: it.lat, lng: it.lng, type: it.type, deviceId: it.deviceId, photo: it.photo, ts: it.ts, acc: it.acc, id: it.id, src: it.src || (view || 'master'), pin: it.pin || '', fix: it.fix || '', fast: it.fast ? 1 : '' }; }));
   } else {
