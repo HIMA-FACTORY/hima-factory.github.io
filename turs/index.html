@@ -562,10 +562,10 @@ async function start(){
  if(MTOK&&ROLE!=='bm')mkBar();
  $('#who').innerHTML=ROLE==='bm'?'🌾 مصنع طحن النخالة':(VIEW?'👁 مشاهدة فقط · ':'')+(NAME?'<b class="whonm">'+esc(NAME)+'</b> · ':'')+'وردية '+(D.cur?D.cur.shift:'');licLine();
  if(ROLE!=='master'&&!VIEW&&D.cur){const k=D.cur.day+'|'+D.cur.shift;if(!LS.get('lshift',''))LS.set('lshift',k);LS.set('lsat',LS.get('lsat',0)||Date.now())}
- lngCheck();try{ftxStart()}catch(e){};$('#hdr').innerHTML=`${lngBtn()}${ROLE!=='master'&&!VIEW?`<button class="btn sm ghost" id="mute" title="صوت التنبيه">${muteLbl()}</button> `:''} <span id="uc"></span><span id="qc"></span><button class="btn sm ghost" id="out" style="margin-inline-start:14px">خروج</button>`;qchip();
+ lngCheck();try{ftxStart()}catch(e){};$('#hdr').innerHTML=`${lngBtn()}${ROLE!=='master'&&!VIEW?`<button class="btn sm ghost" id="mute" title="صوت التنبيه">${muteLbl()}</button> <button class="btn sm ghost" id="sndt" title="جرّب صوت التنبيه">🔊</button> `:''} <span id="uc"></span><span id="qc"></span><button class="btn sm ghost" id="out" style="margin-inline-start:14px">خروج</button>`;qchip();
  lngWire();
  if($('#mute'))$('#mute').onclick=()=>{if(muted()){LS.set('muteTo',0)}else{LS.set('muteTo',Date.now()+30*60000);LS.set('muteSh',D.cur?D.cur.day+'|'+D.cur.shift:'')}$('#mute').textContent=muteLbl();if(!muted())beep();else toast('🔕 الصوت مقفول نص ساعة بس — وبيرجع لوحده')};
- $('#out').onclick=()=>{const q=queue.length+other.length;if(q)return toast('عندك '+q+' تسجيل لسه ما اتبعتش — استنى النت يرجع الأول');logout()};
+   if($('#sndt'))$('#sndt').onclick=()=>{beep(true);toast('🔊 ده صوت التنبيه — لو واطي علّي «صوت الوسائط» في الموبايل (زرار الصوت وإنت سامع ده)',6000)};$('#out').onclick=()=>{const q=queue.length+other.length;if(q)return toast('عندك '+q+' تسجيل لسه ما اتبعتش — استنى النت يرجع الأول');logout()};
  renderRole();
  if(OPR||ROLE==='fore')setTimeout(showWarnings,500);if(ROLE!=='bm'){setTimeout(showNudges,900);shiftRelogin();}
 }
@@ -575,7 +575,7 @@ const tryF=f=>{try{f()}catch(e){}};
 const stSig=s=>JSON.stringify(s?[s.line,s.since,(s.open||[]).map(o=>o.type+'|'+o.mach+'|'+o.since)]:null);
 function softRender(){if(ROLE==='bm'){window.__bmS=D.bm;bmPaint();return}if(ROLE==='master'||ROLE==='view')return;
  if(window.__vk!==viewKey()){const y=window.scrollY;renderRole();window.scrollTo(0,y);return}
- [()=>renderOpen(),()=>renderChecks(),()=>renderVolt(),()=>['crew','spots','pm','er'].forEach(k=>$('#r_'+k)&&renderRounds(k)),()=>renderPower(),()=>$('#ophand')&&renderOpHand(),()=>$('#tools')&&renderTools(),()=>$('#hand_in')&&renderClean(),()=>$('#pslist')&&renderPaddySt(),()=>$('#prcv')&&renderProdRecv(),()=>$('#retl')&&renderReturns(),()=>$('#outl')&&renderOuts(),()=>$('#stk')&&renderStock(),()=>ROLE==='elec'&&renderWatch(),()=>todo()].forEach(tryF)}
+ [()=>renderOpen(),()=>renderChecks(),()=>renderVolt(),()=>['crew','spots','pm','er'].forEach(k=>$('#r_'+k)&&renderRounds(k)),()=>renderPower(),()=>$('#ophand')&&renderOpHand(),()=>$('#tools')&&renderTools(),()=>$('#hand_in')&&renderClean(),()=>$('#pslist')&&renderPaddySt(),()=>$('#prcv')&&renderProdRecv(),()=>$('#retl')&&renderReturns(),()=>$('#outl')&&renderOuts(),()=>$('#stk')&&renderStock(),()=>$('#wbox')&&renderWatch(),()=>todo()].forEach(tryF)}
 function renderRole(){tryF(msgFab);tryF(setScr);({op:opView,prod:prodView,fore:foreView,elec:elecView,paddy:paddyView,bm:bmView,master:masterView,view:masterView,asst:asstView})[ROLE]();window.__vk=viewKey();document.body.classList.toggle('hasnav',!!document.getElementById('bnav'))}
 function logout(msg){PIN='';NAME='';TOK='';LS.set('pin','');LS.set('name','');LS.set('tok','');LS.set('lshift','');LS.set('lsat',0);login(msg)}
 /* الموبايل المشترك: مع كل وردية جديدة (أو بعد 13 ساعة) يسأل «انت مين؟» — بعد ما يبعت اللي عليه */
@@ -601,7 +601,7 @@ function pushEvent(ev){const g=ev&&!ev.__pg&&!ev.photo&&ROLE!=='master'&&!VIEW&&
 function pushEvent0(ev){if(VIEW){toast('👁 رابط المتابعة للمشاهدة بس');return}setTimeout(()=>{try{todo()}catch(e){}},400);if(!$('#modal').firstChild)setTimeout(()=>{if(!$('#sentbox'))sentCard('اتسجل')},0);
  ev.cid=ev.cid||Date.now().toString(36)+Math.random().toString(36).slice(2,6);ev.ts=ev.ts||NOW();if(!ev.by&&NAME){ev.by=NAME;ev.tok=TOK}
  if(Date.now()-LASTAT>2000)LASTC=[];LASTC.push(ev.cid);LASTAT=Date.now();
- if(ev.type==='رجوع الكهرباء'||(ev.type==='حدث كهرباء'&&/تذبذب/.test(ev.cause||'')))setTimeout(()=>startWatch(ev.ts,ev.type==='رجوع الكهرباء'?'الكهرباء رجعت':'تذبذب في الجهد'),0);
+ if((ev.type==='توقف الإنتاج'||ev.type==='قفل نهائي')&&/كهرباء|جهد|تذبذب/.test(ev.cause||''))setTimeout(()=>startWatch(ev.ts,'المصنع واقف — '+ev.cause+' (تابع الكهرباء لحد ما ترجع)'),0);
  queue.push(ev);LS.set('queue',queue);window.__lastPush=Date.now();remember(ev.mach);applyLocal(ev);setTimeout(flush,0);
 }
 let flushing=false;
@@ -818,6 +818,7 @@ const phNeed=(kind,name,j,role)=>{const m=phMode(kind,name,role||ROLE);return m=
 function tDue(sp,lastAt,defBase,floor){const c=D.cur||{},now=NOW(),st=D.state||{};lastAt=+lastAt||0;const L0=lastAt,F=+floor||0;if(F&&sp.m!=='once')lastAt=Math.max(lastAt,F); /* 🎛 F = من إمتى الشاشة دي عليه: اللي قبلها مش عليه */
  if(sp.sh&&sp.sh!=='both'&&c.shift&&c.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return{off:1};
  if(sp.prod&&st.line!=='ينتج')return{idle:1};
+ if(sp.noret&&retOnly(st))return{idle:1,ro:1}; /* ♻ القسم ده مش شغال والمصنع ريتور بس */
  if(sp.m==='times'){const d0=new Date(c.from||now),S=[];for(let k=-1;k<=1;k++)(sp.times||[]).forEach(h=>{const[a,b]=String(h).split(':').map(Number);if(isNaN(a))return;const ms=atHM(d0.getTime(),a,b,k);if(ms>=(c.from||-Infinity)&&ms<=(c.to||Infinity))S.push(ms)});S.sort((a,b)=>a-b);
   const OP=OPENM(),CL=CLOSEM(),passed=S.filter(x=>x<=now&&!(CL&&now>x+CL)).pop(),due=passed&&lastAt<passed-OP?passed:S.find(x=>x>now&&lastAt<x-OP);if(!due)return{none:1}; /* اللي سجّل وهي «⏳ فتحت» قبل ميعادها: اتحسبتله — ما ترجعلوش تاني أول ما الساعة تيجي */const prev=S.filter(x=>x<due).pop()||c.from||due-36e5;return{due,ev:Math.max(6e4,due-prev)}}
  if(sp.m==='once'){if(c.from&&L0>=c.from-EARLY())return{done:1};const a=Math.max(c.from||now,F),b=c.to||now+8*36e5;const R1=sp.once==='start'?{due:a+15*6e4,ev:15*6e4}:sp.once==='end'?{due:b-30*6e4,ev:Math.max(6e4,b-30*6e4-a)}:{due:b-5*6e4,ev:Math.max(6e4,b-a)};if(CLOSEM()&&now>R1.due+CLOSEM())return{none:1,why:'🔒 اتقفل — ميعاده عدّى'};return R1}
@@ -827,7 +828,7 @@ function tDue(sp,lastAt,defBase,floor){const c=D.cur||{},now=NOW(),st=D.state||{
   return{due:ms,ev:days*864e5}}
  const base=sp.base==='shift'?Math.max(c.from&&lastAt>=c.from-EARLY()?lastAt:0,c.from||0):sp.base==='prod'?Math.max(lastAt,st.line==='ينتج'&&st.since?st.since:0):(lastAt||defBase||c.from||now);
  return{due:clDue(base+ev,ev),ev}}
-const tWhy=r=>r.why?r.why:r.off?'مش في الوردية دي':r.none?'مفيش ميعاد تاني في الوردية دي':r.done?'✓ اتعمل — مفيش تاني في الوردية دي':r.idle?'المصنع مش بينتج':'';
+const tWhy=r=>r.why?r.why:r.off?'مش في الوردية دي':r.none?'مفيش ميعاد تاني في الوردية دي':r.done?'✓ اتعمل — مفيش تاني في الوردية دي':r.ro?'♻ المصنع شغال ريتور بس — القسم ده مش شغال':r.idle?'المصنع مش بينتج':'';
 /* المتابعات الدورية (العمال/النظافة/الصيانة/الكهربائي): ميعاد واحد بيستخدمه العامل والمدير */
 function roundDue(k,c){const C=RCFG[k],L=C.last()[c.name],rr=RROLE(k,c),rc=rr==='master'?ROLE:rr,sp=tSpec(k,c.name,rr);
  if((rc==='fore'||rc==='elec')&&!COV()[rc])return{due:null,ev:c.every*60000,why:covWhy(rc)}; /* 🎛 لسه ما وصلش: مش متأخر عليه */
@@ -870,7 +871,7 @@ function crewCard(){return (D.crew||[]).length?`<div class="card ckcard" style="
 function erCard(){return (D.elecR||[]).length?`<div class="card ckcard" style="border-color:#1565c0"><h2>🔎 نقاطي الحرجة <small style="font-weight:400;color:var(--mute);font-size:13px">— متابعات الكهربائي الدورية</small></h2><div class="cktiles" id="r_er"></div></div>`:''}
 /* متابعة الجهد بعد رجوع الكهرباء أو التذبذب */
 const WLV=['✅ طبيعي','⬆ عالي','⬇ منخفض','〰 متذبذب'];
-function watchCard(){return ''}
+function watchCard(){if(!(ROLE==='elec'||((ROLE==='op'||ROLE==='asst')&&opr())))return '';setTimeout(()=>{try{renderWatch()}catch(e){}},300);return '<div id="wbox"></div>'} /* ⚡ بتبدأ لوحدها لما المصنع يرجع بعد وقفة كهرباء/تذبذب (من حالة المصنع) */
 function watchDue(){const W=D.pwWatch||{},w=W.w;if(!w)return null;const last=w.reads.length?w.reads[w.reads.length-1].at:w.from;return last+(W.every||10)*60000}
 function renderWatch(){const b=$('#wbox');if(!b)return;const W=D.pwWatch||{},w=W.w;if(!w||NOW()>w.end){b.innerHTML='';return}
  b.innerHTML=`<div class="card ckcard" style="border:3px solid #c62828"><h2>⚡ متابعة الجهد — ${esc(w.why)} <small style="font-weight:400;color:var(--mute);font-size:13px">— كل ${W.every} د لحد ${hm(w.end)}</small></h2><div class="cktiles" style="grid-template-columns:1fr"><div class="ckt" id="wt"><div class="ckh"><b>اقرا الجهد دلوقتي</b><span class="ckn">${w.reads.length?NUM(w.reads.length):''}</span></div><div class="cktime"><span class="ckclock">--:--</span><small class="cklbl"></small></div><div class="ckbar"><i></i></div><small class="cklast">${w.reads.length?'آخر قراءة: '+esc(w.reads[w.reads.length-1].level)+(w.reads[w.reads.length-1].v?' — '+esc(w.reads[w.reads.length-1].v)+' V':'')+' · '+ago(w.reads[w.reads.length-1].at):'لسه ما قريتش'}</small>
@@ -883,7 +884,7 @@ function watchDo(j){const lv=WLV[j],V=D.volt||{};PHOTO=null;
  modal('⚡ '+lv,`<label class="wide">الجهد (V)${j?'':' — اختياري'}<input id="wv" type="number" inputmode="numeric"></label>`+(j?txt('n','ملاحظة (اختياري)','',1):''),()=>{const val=v('#wv');if(j&&!val)return 'اكتب قراءة الجهد';
   if(val&&V.low&&V.high&&j===0&&(+val<V.low||+val>V.high))return 'الرقم ده برّه الطبيعي ('+V.low+'–'+V.high+') — اختار عالي أو منخفض';
   const ts=NOW();pushEvent({type:'متابعة الجهد بعد الرجوع',mach:val||'',cause:lv,note:j?v('#n'):'',ts});const W=D.pwWatch,w=W&&W.w;if(w){w.reads.push({at:ts,level:lv,v:val,by:NAME});if(j)w.end=Math.max(w.end,ts+(W.for||60)*60000)}LS.set('init',D);renderWatch()},'تسجيل')}
-function startWatch(ts,why){return;const W=D.pwWatch=D.pwWatch||{every:10,for:60};W.w={from:ts,end:ts+(W.for||60)*60000,why,reads:[]};LS.set('init',D);renderWatch()}
+function startWatch(ts,why){const W=D.pwWatch=D.pwWatch||{every:10,for:60};W.w={from:ts,end:ts+864e5,stopped:1,why,reads:[]};LS.set('init',D);renderWatch()}
 function pmCard(){return (D.pm||[]).length?`<div class="card ckcard" style="border-color:#455a64"><h2>🛠 الصيانة الوقائية <small style="font-weight:400;color:var(--mute);font-size:13px">— اعملها في ميعادها ودوس «اتعملت»</small></h2><div class="cktiles" id="r_pm"></div></div>`:''}
 function spotsCard(){return (D.spots||[]).length?`<div class="card ckcard" style="border-color:#00838f"><h2>🧹 نقاط نظافة المصنع <small style="font-weight:400;color:var(--mute);font-size:13px">— أهم الأماكن</small></h2><div class="cktiles" id="r_spots"></div></div>`:''}
 function renderRounds(k){const C=RCFG[k],box=$('#r_'+k);if(!box)return;
@@ -1420,7 +1421,7 @@ function opView(){
  const shift=`<div class="secT">🔁 الوردية</div><div class="card">${'<h2>'+(ROLE==='asst'?'🧰 عدة المصنع':'📥📤 استلام وتسليم الوردية')+'</h2>'}${ROLE==='asst'?'<div id="tools"></div>':'<div id="ophand"></div>'}</div>
   <div class="card"><h2>📋 آخر الوردية</h2><button class="big" data-a="end" style="width:100%">📋 إنتاج آخر الوردية</button><p class="note" style="margin:6px 0 0">بعد ما تسجّل الإنتاج، سلّم الوردية من الكارت اللي فوق.</p></div>
   ${ROLE==='op'&&(D.tools||[]).length?toolsCard():''}${msgBtn()}${myEvalCard()}`;
- $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',home],['all','✅','المواعيد',allTab(hideCards(checksCard()+voltCard()+pmCard()))],['add','➕','تسجيل',`<div class="secT">➕ تسجيل</div><div class="card">${grid}</div>${bagsCard()}`],['shift','🔁','الوردية',shift]])+stHid;
+ $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',home],['all','✅','المواعيد',allTab(hideCards(checksCard()+watchCard()+voltCard()+pmCard()))],['add','➕','تسجيل',`<div class="secT">➕ تسجيل</div><div class="card">${grid}</div>${bagsCard()}`],['shift','🔁','الوردية',shift]])+stHid;
  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>OPA[b.dataset.a]());
  wireTabs();wireSteps();renderOpen();renderChecks();renderVolt();renderRounds('pm');renderOpHand();renderTools();renderPower();loadBags();loadMyEval();setTimeout(todo,600);
 }
@@ -1582,12 +1583,12 @@ function wireCtrl(){if($('#ctlh'))$('#ctlh').onclick=()=>modal('🤝 تسليم 
 /* المشغل لما مش ماسك المصنع: فحوصاته وجهده بس */
 function opLimitedView(){
  $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${ctrlCard()}${homeTodo()}`],
-  ['all','✅','المواعيد',allTab(hideCards(checksCard()+voltCard()+pmCard()))],
+  ['all','✅','المواعيد',allTab(hideCards(checksCard()+watchCard()+voltCard()+pmCard()))],
   ['shift','🔁','الوردية',`<div class="secT">🔁 الوردية</div>${(D.tools||[]).length?toolsCard():''}${msgBtn()}${myEvalCard()}`]])+stHid+'<div id="open" hidden></div>';
  wireTabs();wireSteps();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,600)}
 function asstView(){const SO=D.ctrl?isHolder():!!D.asstState;if(SO)return opView();
  $('#app').innerHTML=tabShell([['home','🏠','الرئيسية',`${stepArrive()}<div id="banner" class="banner"></div><div id="qn" style="text-align:center;margin-bottom:8px"></div>${ctrlCard()}${homeTodo()}`],
-  ['all','✅','المواعيد',allTab(hideCards(checksCard()+voltCard()+pmCard()))],
+  ['all','✅','المواعيد',allTab(hideCards(checksCard()+watchCard()+voltCard()+pmCard()))],
   ['shift','🔁','الوردية',`<div class="secT">🔁 الوردية</div><div class="card"><h2>🧰 عدة المصنع</h2><div id="tools"></div></div>${msgBtn()}${myEvalCard()}`]])+stHid+'<div id="open" hidden></div>';
  wireTabs();wireSteps();renderOpen();renderChecks();renderVolt();renderTools();renderRounds('pm');renderPower();loadMyEval();setTimeout(todo,600);
 }
@@ -2282,13 +2283,15 @@ function latMark(o,n){try{const mx=L=>Math.max(0,...(L||[]).map(x=>+x.at||0)),a=
 const muted=()=>{const t=LS.get('muteTo',0);if(!t||Date.now()>t)return false;const sh=LS.get('muteSh','');return !(D&&D.cur&&sh&&sh!==D.cur.day+'|'+D.cur.shift)};
 const muteLbl=()=>muted()?'🔕 لحد '+hm(LS.get('muteTo',0)):'🔔';
 document.addEventListener('pointerdown',()=>{try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();if(ACX.state==='suspended')ACX.resume()}catch(e){}},{passive:true});
-function beep(){if(muted())return;try{navigator.vibrate&&navigator.vibrate([500,150,500,150,500])}catch(e){}
- try{if(!ACX)return;const t=ACX.currentTime;[0,.35,.7].forEach(d=>{const o=ACX.createOscillator(),g=ACX.createGain();o.type='square';o.frequency.value=880;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.5,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.25);o.connect(g).connect(ACX.destination);o.start(t+d);o.stop(t+d+.26)})}catch(e){}}
+/* 🔊 صفارة إنذار بنغمتين (أعلى وأطول) — بتمشي على صوت الوسائط في الموبايل */
+function beep(force){if(!force&&muted())return;try{navigator.vibrate&&navigator.vibrate([700,150,700,150,700,150,700])}catch(e){}
+ try{if(!ACX)ACX=new (window.AudioContext||window.webkitAudioContext)();if(ACX.state==='suspended')ACX.resume();const t=ACX.currentTime,cp=ACX.createDynamicsCompressor(),mg=ACX.createGain();cp.threshold.value=-30;cp.knee.value=0;cp.ratio.value=20;mg.gain.value=1.6;cp.connect(mg).connect(ACX.destination);
+  for(let i=0;i<8;i++){const d=i*.32,o=ACX.createOscillator(),o2=ACX.createOscillator(),g=ACX.createGain();o.type='square';o2.type='sawtooth';o.frequency.value=i%2?700:1150;o2.frequency.value=(i%2?700:1150)*1.5;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(1,t+d+.02);g.gain.setValueAtTime(1,t+d+.26);g.gain.exponentialRampToValueAtTime(.0001,t+d+.3);o.connect(g);o2.connect(g);g.connect(cp);o.start(t+d);o2.start(t+d);o.stop(t+d+.31);o2.stop(t+d+.31)}}catch(e){}}
 /* الصوت: أول ما حاجة تتأخر، وبعد 5 و15 دقيقة، وبعدها كل نص ساعة بالكتير — ومن غير صوت للصيانة الوقائية */
 const LATE0={};
 setInterval(()=>{if(ROLE==='master'||ROLE==='view'||document.visibilityState!=='visible')return;const now=Date.now(),seen={};let ring=false;
  document.querySelectorAll('#app .ckt.late,#app .mrow.late').forEach(t=>{if(t.closest('#r_pm'))return;const n=t.querySelector('.ckh b,.ckh,b'),k=(t.closest('[id]')||{}).id+'|'+((n&&n.textContent)||'').trim();seen[k]=1;
-  const x=LATE0[k]||(LATE0[k]={t0:now,last:0,n:0});const el=now-x.t0,due=x.n===0?0:x.n===1?5*60000:x.n===2?15*60000:15*60000+(x.n-2)*30*60000;if(el>=due&&now-x.last>60000){x.last=now;x.n++;ring=true}});
+  const x=LATE0[k]||(LATE0[k]={t0:now,last:0,n:0});const el=now-x.t0,due=x.n*2*60000; /* 🔔 أول ما يتأخر، وبعدها كل دقيقتين لحد ما يتسجل */if(el>=due&&now-x.last>60000){x.last=now;x.n++;ring=true}});
  Object.keys(LATE0).forEach(k=>{if(!seen[k])delete LATE0[k]});if(ring)beep();
  const m=$('#mute');if(m&&m.textContent!==muteLbl())m.textContent=muteLbl()},20000);
 /* الشاشة منورة للمشغل والمساعد بس وهو المصنع شغال (عشان البطارية) */
@@ -2547,11 +2550,11 @@ function live(s){
 const IBX_IC={'توقف الإنتاج':'🔴','رجوع الإنتاج':'🟢','تشغيل الخط':'🔵','أول أرز في الخزان':'⚪','قفل نهائي':'⚫','شغال بدون إنتاج':'🟣','طاقة مخفضة':'🟠','رجوع الطاقة الكاملة':'🟢','وقفة ماكينة':'🧩','رجوع ماكينة':'🟢','حل بديل مؤقت':'🔧','حدث كهرباء':'⚡','رجوع الكهرباء':'✅','رسالة للمدير':'💬','تنفيذ أمر':'✔','وصلت المصنع':'👋','مشيت من المصنع':'🚪','غياب مسؤول':'🚫','استلام إنتاج':'📥','صورة مرفقة':'📷','عيب':'⚠','أرز مرتجع':'↩','بداية حبة صفراء':'🟡','نهاية حبة صفراء':'✅','بداية ريتور':'♻','نهاية ريتور':'♻'};
 const IBX_LOUD=x=>x.k==='p'&&x.p.status==='pending'||x.k==='e'&&/توقف الإنتاج|قفل نهائي|حدث كهرباء|رسالة للمدير|غياب مسؤول/.test(x.x.type);
 let IBXALL=0,IBXF='all';
-const IBXFS=[['all','كله'],['st','🔴 الحالة'],['p','📋 الإنتاج'],['m','💬 الرسايل'],['x','⚠ مشاكل']],ibxF=x=>IBXF==='all'||(IBXF==='p'?x.k==='p'||/استلام إنتاج/.test(x.x&&x.x.type):x.k==='p'?false:IBXF==='st'?/توقف|رجوع|تشغيل|أول أرز|قفل|بدون إنتاج|طاقة|وقفة ماكينة|كهرباء|حبة صفراء|ريتور/.test(x.x.type):IBXF==='m'?/رسالة|أمر|غياب|وصلت|مشيت/.test(x.x.type):!!(x.x.np||x.x.ow||/❌|⚠|عيب|مرتجع/.test((x.x.cause||'')+x.x.type)));
-function inboxItems(){const L=(D.inbox||[]).map(x=>({at:+x.at,k:'e',x}));(D.prodRecv||[]).forEach(p=>{if(p.at&&NOW()-p.at<864e5)L.push({at:+p.at,k:'p',p})});return L.sort((a,b)=>b.at-a.at)}
+const IBXFS=[['all','كله'],['st','🔴 الحالة'],['p','📋 الإنتاج'],['m','💬 الرسايل'],['x','⚠ مشاكل']],ibxF=x=>IBXF==='all'||(x.k==='m'||x.k==='mg'?IBXF==='x':IBXF==='p'?x.k==='p'||/استلام إنتاج/.test(x.x&&x.x.type):x.k==='p'?false:IBXF==='st'?/توقف|رجوع|تشغيل|أول أرز|قفل|بدون إنتاج|طاقة|وقفة ماكينة|كهرباء|حبة صفراء|ريتور/.test(x.x.type):IBXF==='m'?/رسالة|أمر|غياب|وصلت|مشيت/.test(x.x.type):!!(x.x.np||x.x.ow||/❌|⚠|عيب|مرتجع/.test((x.x.cause||'')+x.x.type)));
+function inboxItems(){const L=(D.inbox||[]).map(x=>({at:+x.at,k:'e',x}));{const G={};(D.missLive||[]).forEach(m=>{const k=(m.who||m.r)+'|'+m.day+'|'+m.shift;(G[k]=G[k]||[]).push(m)});Object.values(G).forEach(a=>{if(a.length>3)L.push({at:Math.max(...a.map(x=>+x.at)),k:'mg',a});else a.forEach(m=>L.push({at:+m.at,k:'m',m}))})} /* ❌ أكتر من 3 لنفس الشخص في نفس الإيكيب = سطر واحد */(D.prodRecv||[]).forEach(p=>{if(p.at&&NOW()-p.at<864e5)L.push({at:+p.at,k:'p',p})});return L.sort((a,b)=>b.at-a.at)}
 function inboxRender(){const b=$('#inbox');if(!b||!D||ROLE!=='master'&&!VIEW||VIEW&&vh('act'))return;const L=inboxItems(),seen=LS.get('ibxSeen',0),nn=L.filter(x=>x.at>seen).length,bell=LS.get('ibxBell',1);
  if(bell&&!VIEW){const ld=L.filter(x=>x.at>Math.max(seen,LS.get('ibxBeep',0))&&IBX_LOUD(x));if(ld.length){LS.set('ibxBeep',ld[0].at);if(LS.get('ibxBeep0',0))beep()}LS.set('ibxBeep0',1)}
- const row=it=>{const nw=it.at>seen;if(it.k==='p'){const p=it.p,st=p.status==='pending'?'<span class="ibs warn">⏳ مسؤول الإنتاج لسه ما أكّدش</span>':p.status==='diff'?'<span class="ibs bad">⚠ استلمه '+esc(p.recvBy||'')+' بفرق: '+esc(p.diff||'')+'</span>':'<span class="ibs good">✅ استلمه '+esc(p.recvBy||'')+(p.recvAt?' '+hm(p.recvAt):'')+'</span>';
+ const row=it=>{const nw=it.at>seen;if(it.k==='mg'){const a=it.a,m=a[0];return `<div class="ibr${nw?' new':''} hot"><span class="ibt">${hm(it.at)}</span><span class="ibx">❌ <b>${esc(m.who||RTXT[m.r]||m.r)}</b>: <b style="color:#c62828">${a.length} بنود لم تنفذ</b> <small style="color:#4a524c">(${esc(RTXT[m.cr||m.r]||m.r)} · ${SHN(m.shift)} ${esc(rD(m.day))})</small><br><button type="button" class="chipb" data-ibmg="${esc((m.who||m.r)+'|'+m.day+'|'+m.shift)}">👁 التفاصيل</button></span></div>`}if(it.k==='m'){const m=it.m;return `<div class="ibr${nw?' new':''} hot"><span class="ibt">${hm(it.at)}</span><span class="ibx">❌ <b>لم ينفذ:</b> ${esc(m.lbl)} <small>(ميعاده ${hm(m.t)})</small><br><small style="color:#c62828;font-weight:700">اتحسبت على ${esc(m.who||RTXT[m.r]||m.r)}</small> <small style="color:#4a524c">(${esc(RTXT[m.cr||m.r]||m.r)} · ${SHN(m.shift)} ${esc(rD(m.day))})</small></span></div>`}if(it.k==='p'){const p=it.p,st=p.status==='pending'?'<span class="ibs warn">⏳ مسؤول الإنتاج لسه ما أكّدش</span>':p.status==='diff'?'<span class="ibs bad">⚠ استلمه '+esc(p.recvBy||'')+' بفرق: '+esc(p.diff||'')+'</span>':'<span class="ibs good">✅ استلمه '+esc(p.recvBy||'')+(p.recvAt?' '+hm(p.recvAt):'')+'</span>';
    return `<div class="ibr${nw?' new':''}"><span class="ibt">${hm(it.at)}</span><span class="ibx">📋 <b>${esc(p.by||'المتحكم')}</b> سلّم إنتاج ${SHN(p.shift)} ${esc(rD(p.day))}<br>${st} <button type="button" class="chipb" data-ibp="${esc(p.day)}|${esc(p.shift)}">👁 اعرض${p.status==='pending'?' وعدّل':' / عدّل'}</button></span></div>`}
   const x=it.x,ic=IBX_IC[x.type]||RICON[x.role]||'•';
   return `<div class="ibr${nw?' new':''}${/توقف|قفل|حدث كهرباء|غياب/.test(x.type)?' hot':''}" data-evid="${esc(x.id||'')}" style="cursor:pointer"><span class="ibt">${hm(x.at)}</span><span class="ibx">${ic} <b>${esc(x.by||RTXT[x.role]||x.role||'')}</b> <small style="color:#4a524c">(${esc(RTXT[x.role]||x.role||'')})</small><br>${evText(x)}${x.np?' <b style="color:#c62828">📷 ناقص صورة</b>':''}${x.ow?' <small style="color:#6a1b9a">↩ متسجّل على إيكيب '+SHN(x.shift)+' '+esc(rD(x.day))+'</small>':''}${x.back?' <small style="color:#b26a00;font-weight:700">⏪ اتسجل بعد ما حصل بـ '+(x.back>=60?Math.floor(x.back/60)+' س '+(x.back%60)+' د':x.back+' د')+' — راجعه</small>':''}</span></div>`};
@@ -2563,7 +2566,7 @@ function inboxRender(){const b=$('#inbox');if(!b||!D||ROLE!=='master'&&!VIEW||VI
   else if(t.dataset.iball){IBXALL=!IBXALL;inboxRender()}
   else if(t.dataset.ibf){IBXF=t.dataset.ibf;IBXALL=0;inboxRender()}
   else if(t.dataset.ibbell){LS.set('ibxBell',LS.get('ibxBell',1)?0:1);inboxRender();toast(LS.get('ibxBell',1)?'🔔 الجرس شغال للحاجات المهمة (وقفة، تسليم إنتاج، رسالة، غياب)':'🔕 الجرس مقفول')}
-  else if(t.dataset.ibp){const[d,sh]=t.dataset.ibp.split('|');prodEditOpen(d,sh)}})}}
+  else if(t.dataset.ibp){const[d,sh]=t.dataset.ibp.split('|');prodEditOpen(d,sh)}else if(t.dataset.ibmg){const k=t.dataset.ibmg,A=(D.missLive||[]).filter(m=>(m.who||m.r)+'|'+m.day+'|'+m.shift===k).sort((a,b)=>a.t-b.t),m=A[0]||{};modal('❌ لم ينفذ — '+esc(m.who||RTXT[m.r]||''),`<p class="note wide">${esc(RTXT[m.cr||m.r]||m.r||'')} · ${SHN(m.shift)} ${esc(rD(m.day||''))} — ${A.length} بند مهلتهم خلصت واتحسبوا عليه</p><div class="wide">${A.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed #ddd"><span>${esc(x.lbl)}</span><small>ميعاده ${hm(x.t)}</small></div>`).join('')}</div>`,()=>{},'تمام')}})}}
 /* ---------- «اللي بيحصل دلوقتي»: أي حاجة أي حد عملها في الوردية، والأحدث فوق ---------- */
 const RICON={'المشغل':'🔧','مساعد المشغل':'🧑‍🔧','مسؤول الإنتاج':'📦','رئيس العمال':'👷','الكهربائي':'⚡','مسؤول البادي':'🌾','المدير':'👑'};
 const RTXT={'مساعد المشغل':'مشغل 2/3'};
@@ -3249,9 +3252,9 @@ function timeEdit(cur,title,done,back){let TS=(cur.times||[]).slice();
   `<div class="wide" data-tw="every"><div class="form" style="margin:0"><label>كل كام<input id="tn" type="number" min="1" inputmode="numeric" value="${cur.n||60}"></label></div>${chips('tu','الوحدة',['دقيقة','ساعة','يوم'],TUL[cur.u]||'دقيقة')}${chips('tb','العد يبدأ',['من آخر مرة','من أول الوردية','من بداية الإنتاج','في ساعة محددة'],TBL[cur.base]||'من آخر مرة')}<label style="display:block;margin-top:6px">الساعة (لو «في ساعة محددة»)<input id="ta" type="time" value="${cur.at||'10:00'}"></label></div>`+
   `<div class="wide" data-tw="times"><div class="chips" id="tts"></div><div style="display:flex;gap:6px;margin-top:6px"><input id="tadd" type="time" value="08:00" style="flex:1"><button type="button" class="btn sm" id="taddb">➕ ساعة</button></div></div>`+
   `<div class="wide" data-tw="once">${chips('to','إمتى في الوردية',['أولها','آخرها','أي وقت'],{start:'أولها',end:'آخرها',any:'أي وقت'}[cur.once]||'أي وقت')}</div>`+
-  chips('ts','يظهر في',['الاتنين','النهاري بس','الليلي بس'],{both:'الاتنين',day:'النهاري بس',night:'الليلي بس'}[cur.sh||'both'])+chips('tp','بس والمصنع بينتج؟',['لأ','أيوه'],cur.prod?'أيوه':'لأ')+'<button type="button" class="btn sm ghost wide" id="tback">↩ رجوع من غير تغيير</button>',()=>{
+  chips('ts','يظهر في',['الاتنين','النهاري بس','الليلي بس'],{both:'الاتنين',day:'النهاري بس',night:'الليلي بس'}[cur.sh||'both'])+chips('tp','بس والمصنع بينتج؟',['لأ','أيوه'],cur.prod?'أيوه':'لأ')+chips('tr','والمصنع شغال ♻ ريتور بس؟',['يطلع عادي','مايطلعش'],cur.noret?'مايطلعش':'يطلع عادي')+'<button type="button" class="btn sm ghost wide" id="tback">↩ رجوع من غير تغيير</button>',()=>{
   const m=v('#tm');if(/الأساسي/.test(m)){done(null);return}
-  const sp={m:m==='ساعات محددة'?'times':m==='مرة في الوردية'?'once':'every',sh:{'الاتنين':'both','النهاري بس':'day','الليلي بس':'night'}[v('#ts')]||'both',prod:v('#tp')==='أيوه'};
+  const sp={m:m==='ساعات محددة'?'times':m==='مرة في الوردية'?'once':'every',sh:{'الاتنين':'both','النهاري بس':'day','الليلي بس':'night'}[v('#ts')]||'both',prod:v('#tp')==='أيوه',noret:v('#tr')==='مايطلعش'};
   if(sp.m==='every'){sp.n=Math.max(1,Math.round(+v('#tn')||0));sp.u={'دقيقة':'min','ساعة':'hour','يوم':'day'}[v('#tu')]||'min';sp.base={'من آخر مرة':'last','من أول الوردية':'shift','من بداية الإنتاج':'prod','في ساعة محددة':'clock'}[v('#tb')]||'last';if(sp.base==='clock')sp.at=v('#ta')}
   if(sp.m==='times'){if(!TS.length)return 'زوّد ساعة واحدة على الأقل';sp.times=TS.slice()}
   if(sp.m==='once')sp.once={'أولها':'start','آخرها':'end','أي وقت':'any'}[v('#to')]||'any';
@@ -3263,7 +3266,7 @@ const TK=[['check','🔎 الفحص (النقاط الحرجة)',()=>D.checks||[
 const TUL={min:'دقيقة',hour:'ساعة',day:'يوم'},TBL={last:'من آخر مرة',shift:'من أول الوردية',prod:'من بداية الإنتاج',clock:'في ساعة محددة'},TSH={both:'',day:' · النهاري بس',night:' · الليلي بس'};
 function tSum(sp,it){if(!sp)return (+it.every>0?'كل '+it.every+' دقيقة':(it.times||[]).length?'الساعة '+it.times.join('، '):'—')+' (الأصلي)';
  const x=sp.m==='times'?'الساعة '+(sp.times||[]).join('، '):sp.m==='once'?'مرة في الوردية — '+({start:'أولها',end:'آخرها',any:'أي وقت'}[sp.once]||''):'كل '+sp.n+' '+(TUL[sp.u]||'')+' · '+(TBL[sp.base]||'')+(sp.base==='clock'?' '+sp.at:'');
- return x+(TSH[sp.sh||'both']||'')+(sp.prod?' · والمصنع بينتج بس':'')}
+ return x+(TSH[sp.sh||'both']||'')+(sp.prod?' · والمصنع بينتج بس':'')+(sp.noret?' · ♻ مش في الريتور بس':'')}
 function timAdmin(b){const T=JSON.parse(JSON.stringify(D.timing||{}));
  const draw=()=>{b.innerHTML=`<div class="card"><h2>⏱ أوقات المتابعة</h2><p class="note">لكل بند تختار: كل مدة (دقيقة/ساعة/يوم) والعد يبدأ من إمتى، أو أوقات محددة، أو مرة في الوردية — وتختار يظهر في النهاري ولا الليلي ولا الاتنين. البند اللي مالوش إعداد بيمشي بتوقيته الأصلي.</p></div>`+TK.map(([k,l,L])=>{const items=L();if(!items.length)return '';return `<div class="card"><h2>${l}</h2>${items.map((it,i)=>{const sp=T[k+'|'+it.name];return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(it.name)}</b><br><small style="color:${sp?'#1b5e20':'var(--mute)'}">${esc(tSum(sp,it))}</small></div><button type="button" class="btn ghost" data-te="${k}|${i}" style="white-space:nowrap">✏️ تعديل</button></div>`}).join('')}</div>`}).join('')+`<button type="button" class="btn" id="tsv" style="width:100%">💾 حفظ كل الأوقات</button>`;
   b.querySelectorAll('[data-te]').forEach(x=>x.onclick=()=>{const[k,i]=x.dataset.te.split('|'),row=TK.find(r=>r[0]===k),it=row[2]()[+i],key=k+'|'+it.name,cur=T[key]||{m:'every',n:+it.every||60,u:'min',base:row[3],sh:'both',prod:k==='check'};edit(key,cur,it)});
@@ -3272,9 +3275,9 @@ function timAdmin(b){const T=JSON.parse(JSON.stringify(D.timing||{}));
    `<div class="wide" data-tw="every"><div class="form" style="margin:0"><label>كل كام<input id="tn" type="number" min="1" inputmode="numeric" value="${cur.n||60}"></label></div>${chips('tu','الوحدة',['دقيقة','ساعة','يوم'],TUL[cur.u]||'دقيقة')}${chips('tb','العد يبدأ',['من آخر مرة','من أول الوردية','من بداية الإنتاج','في ساعة محددة'],TBL[cur.base]||'من آخر مرة')}<label style="display:block;margin-top:6px">الساعة (لو «في ساعة محددة»)<input id="ta" type="time" value="${cur.at||'10:00'}"></label></div>`+
    `<label class="wide" data-tw="times">الساعات (مفصولة بفاصلة، مثال: 09:00, 13:00, 17:00)<input id="tt" value="${esc((cur.times||[]).join(', '))}"></label>`+
    `<div class="wide" data-tw="once">${chips('to','إمتى في الوردية',['أولها','آخرها','أي وقت'],{start:'أولها',end:'آخرها',any:'أي وقت'}[cur.once]||'أي وقت')}</div>`+
-   chips('ts','يظهر في',['الاتنين','النهاري بس','الليلي بس'],{both:'الاتنين',day:'النهاري بس',night:'الليلي بس'}[cur.sh||'both'])+chips('tp','بس والمصنع بينتج؟',['لأ','أيوه'],cur.prod?'أيوه':'لأ'),()=>{
+   chips('ts','يظهر في',['الاتنين','النهاري بس','الليلي بس'],{both:'الاتنين',day:'النهاري بس',night:'الليلي بس'}[cur.sh||'both'])+chips('tp','بس والمصنع بينتج؟',['لأ','أيوه'],cur.prod?'أيوه':'لأ')+chips('tr','والمصنع شغال ♻ ريتور بس؟',['يطلع عادي','مايطلعش'],cur.noret?'مايطلعش':'يطلع عادي'),()=>{
    const m=v('#tm');if(/الأصلي/.test(m)){delete T[key];draw();return}
-   const sp={m:m==='أوقات محددة'?'times':m==='مرة في الوردية'?'once':'every',sh:{'الاتنين':'both','النهاري بس':'day','الليلي بس':'night'}[v('#ts')]||'both',prod:v('#tp')==='أيوه'};
+   const sp={m:m==='أوقات محددة'?'times':m==='مرة في الوردية'?'once':'every',sh:{'الاتنين':'both','النهاري بس':'day','الليلي بس':'night'}[v('#ts')]||'both',prod:v('#tp')==='أيوه',noret:v('#tr')==='مايطلعش'};
    if(sp.m==='every'){sp.n=Math.max(1,Math.round(+v('#tn')||0));sp.u={'دقيقة':'min','ساعة':'hour','يوم':'day'}[v('#tu')]||'min';sp.base={'من آخر مرة':'last','من أول الوردية':'shift','من بداية الإنتاج':'prod','في ساعة محددة':'clock'}[v('#tb')]||'last';if(sp.base==='clock'){sp.at=v('#ta');if(!/^\d{1,2}:\d{2}$/.test(sp.at))return 'اكتب الساعة'}if(!sp.n)return 'اكتب المدة'}
    if(sp.m==='times'){sp.times=v('#tt').split(/[,،\s]+/).map(x=>x.trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x));if(!sp.times.length)return 'اكتب ساعة واحدة على الأقل زي 09:00'}
    if(sp.m==='once')sp.once={'أولها':'start','آخرها':'end','أي وقت':'any'}[v('#to')]||'any';
@@ -3710,8 +3713,8 @@ async function adminLoad(){
   <label>اكتب كلمة «ريستارت»<input id="rc"></label><label>كلمة سر المدير<input id="rpin" type="password" inputmode="numeric"></label>
   <button class="btn red wide" id="rgo">ريستارت وبداية الشغل الفعلي</button></div><p id="rmsg" class="note" hidden></p></div>
   <div class="card" style="border:2px solid #b26a00"><h2>🎯 ريستارت لروابط معينة بس</h2>
-  <p class="note">لما رابط يخلص تمرين ويبدأ الشغل الفعلي، والباقي لسه بيتمرنوا.<br><b>تسجيلات الروابط اللي هتختارها</b> بتتنقل لورقة «أرشيف التجارب» (مش بتتمسح)، و<b>الروابط التانية ما تتلمسش</b>.<br>المشغل: أحداثه وإنتاج الورديات ورولاته وطاماته · مسؤول البادي: حركة البادي كلها · الباقي: أحداثهم وفحوصاتهم.<br>أي تسجيل قديم من الروابط دي لسه مستني في موبايل بيترفض.</p>
-  <div class="chips" id="rrl">${[['op','🔧 المشغل'],['asst','🧑‍🔧 مشغل 2/3'],['elec','⚡ الكهربائي'],['fore','👷 رئيس العمال'],['prod','📦 الإنتاج'],['paddy','🌾 البادي']].map(([k,l])=>`<button type="button" class="chipb" data-rr="${k}">${l}</button>`).join('')}</div>
+  <p class="note">لما رابط يخلص تمرين ويبدأ الشغل الفعلي، والباقي لسه بيتمرنوا.<br><b>تسجيلات الروابط اللي هتختارها</b> بتتنقل لورقة «أرشيف التجارب» (مش بتتمسح)، و<b>الروابط التانية ما تتلمسش</b>.<br>المشغل: أحداثه وإنتاج الورديات ورولاته وطاماته · مسؤول البادي: حركة البادي كلها · 🏭 مصنع النخالة: ماكيناته وإنتاجه وبيعه ومخزن المطحون (ومخزنه بيبدأ من صفر، وخصومات نخالة المصنع بتاعة التجارب بترجع) · الباقي: أحداثهم وفحوصاتهم.<br>أي تسجيل قديم من الروابط دي لسه مستني في موبايل بيترفض.</p>
+  <div class="chips" id="rrl">${[['op','🔧 المشغل'],['asst','🧑‍🔧 مشغل 2/3'],['elec','⚡ الكهربائي'],['fore','👷 رئيس العمال'],['prod','📦 الإنتاج'],['paddy','🌾 البادي'],['bm','🏭 مصنع النخالة']].map(([k,l])=>`<button type="button" class="chipb" data-rr="${k}">${l}</button>`).join('')}</div>
   <div class="form"><label>اكتب كلمة «ريستارت»<input id="rc2"></label><label>كلمة سر المدير<input id="rpin2" type="password" inputmode="numeric"></label>
   <button class="btn red wide" id="rgo2">ريستارت للروابط المختارة</button></div><p id="rmsg2" class="note" hidden></p></div>
   <div class="card" style="border:2px solid #6a1b9a"><h2>📦 تصفير المخازن بس</h2>
