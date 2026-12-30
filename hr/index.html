@@ -1948,7 +1948,15 @@ function admRgPrev_(p, boxId) {
     admRg_[boxId] = d; var TY = { 'in': 'حضور', out: 'انصراف', '': '' };
     var sk = Object.keys(d.per).reduce(function (a, k) { return a + d.per[k].s; }, 0);
     var h = '<div style="background:#fff;border-radius:10px;padding:8px;text-align:right"><b>📅 ' + esc_(d.from) + ' ← ' + esc_(d.to) + '</b><div>هيتكتب <b style="color:#15803d">' + d.items.length + '</b> خانة لـ <b>' + p.names.length + '</b> عامل' + (sk ? ' — اتساب <b style="color:#b45309">' + sk + '</b> (يوم راحة / إجازة / غياب / متسجّل قبل كده)' : '') + '</div>';
-    Object.keys(d.per).forEach(function (nm) { var x = d.per[nm]; h += '<div class="jb" style="padding:2px 0">• ' + esc_(nm) + ': يتكتب <b>' + x.w + '</b>' + (x.s ? ' · يتساب ' + x.s : '') + '</div>'; });
+    Object.keys(d.per).forEach(function (nm) {
+      var x = d.per[nm], sh = x.sh || {}, ds = Object.keys(sh).sort(), g = { 'نهاري': [], 'ليلي': [] };
+      ds.forEach(function (dt) { (g[sh[dt].s] = g[sh[dt].s] || []).push(dt.slice(8)); });
+      var line = ['نهاري', 'ليلي'].filter(function (k) { return g[k].length; }).map(function (k) { return (k === 'ليلي' ? '🌙 ليلي: ' : '☀️ نهاري: ') + g[k].join('، '); }).join('<br>');
+      h += '<div class="jb" style="padding:4px 0;border-bottom:1px dashed #e5e7eb">• <b>' + esc_(nm) + '</b>: يتكتب <b>' + x.w + '</b>' + (x.s ? ' · يتساب ' + x.s : '') +
+        (line ? '<div style="margin:3px 14px 0 0">' + line + '</div>' : '') +
+        (ds.length ? '<details style="margin:2px 14px 0 0"><summary style="cursor:pointer">ليه الشيفت ده؟</summary>' + ds.map(function (dt) { return '<div>' + esc_(dt.slice(5)) + ' — ' + esc_(sh[dt].s) + ' (' + esc_(sh[dt].src) + ')</div>'; }).join('') + '</details>' : '') + '</div>';
+    });
+    if (Object.keys(d.per).some(function (nm) { var sh = d.per[nm].sh || {}; var a = {}; Object.keys(sh).forEach(function (k) { a[sh[k].s] = 1; }); return Object.keys(a).length > 1; })) h += '<div class="board-info" style="text-align:right;margin-top:6px">🔁 فيه عامل الأيام بتاعته ما بين نهاري وليلي — كل يوم هيتكتب بميعاد الشيفت اللي كان فيه <b>يومها</b>. راجع الأيام فوق قبل ما تأكّد.</div>';
     if (d.skipped.length) h += '<details style="margin-top:6px"><summary class="jb" style="cursor:pointer">اللي هيتساب وليه</summary>' + d.skipped.map(function (s) { return '<div class="jb">' + esc_(s.name) + ' — ' + esc_(s.date) + ' ' + TY[s.type || ''] + ': ' + esc_(s.why) + '</div>'; }).join('') + '</details>';
     if (d.items.length) h += '<button class="btn-primary" style="margin-top:8px" onclick="admRgGo_(\'' + boxId + '\')">✅ اكتب ' + d.items.length + ' خانة</button><div id="' + boxId + 'P" class="board-info"></div>';
     else h += '<div class="board-empty">مفيش خانات فاضية تتكتب في الأيام دي.</div>';
@@ -2290,7 +2298,15 @@ function admBpRngPrev_() {
     admBp_.plan = d;
     var TY = { 'in': 'حضور', out: 'انصراف', '': '' };
     var h = '<div style="background:#fff;border-radius:10px;padding:8px;margin-top:8px"><div>هيتكتب <b style="color:#15803d">' + d.items.length + '</b> خانة لـ <b>' + names.length + '</b> عامل (' + d.from + ' ← ' + d.to + ')' + (d.skipped.length ? ' — اتساب <b style="color:#b45309">' + Object.keys(d.per).reduce(function (a, k) { return a + d.per[k].s; }, 0) + '</b>' : '') + '</div>';
-    Object.keys(d.per).forEach(function (nm) { var x = d.per[nm]; h += '<div class="jb" style="padding:2px 0">• ' + esc_(nm) + ': يتكتب <b>' + x.w + '</b>' + (x.s ? ' · يتساب ' + x.s : '') + '</div>'; });
+    Object.keys(d.per).forEach(function (nm) {
+      var x = d.per[nm], sh = x.sh || {}, ds = Object.keys(sh).sort(), g = { 'نهاري': [], 'ليلي': [] };
+      ds.forEach(function (dt) { (g[sh[dt].s] = g[sh[dt].s] || []).push(dt.slice(8)); });
+      var line = ['نهاري', 'ليلي'].filter(function (k) { return g[k].length; }).map(function (k) { return (k === 'ليلي' ? '🌙 ليلي: ' : '☀️ نهاري: ') + g[k].join('، '); }).join('<br>');
+      h += '<div class="jb" style="padding:4px 0;border-bottom:1px dashed #e5e7eb">• <b>' + esc_(nm) + '</b>: يتكتب <b>' + x.w + '</b>' + (x.s ? ' · يتساب ' + x.s : '') +
+        (line ? '<div style="margin:3px 14px 0 0">' + line + '</div>' : '') +
+        (ds.length ? '<details style="margin:2px 14px 0 0"><summary style="cursor:pointer">ليه الشيفت ده؟</summary>' + ds.map(function (dt) { return '<div>' + esc_(dt.slice(5)) + ' — ' + esc_(sh[dt].s) + ' (' + esc_(sh[dt].src) + ')</div>'; }).join('') + '</details>' : '') + '</div>';
+    });
+    if (Object.keys(d.per).some(function (nm) { var sh = d.per[nm].sh || {}; var a = {}; Object.keys(sh).forEach(function (k) { a[sh[k].s] = 1; }); return Object.keys(a).length > 1; })) h += '<div class="board-info" style="text-align:right;margin-top:6px">🔁 فيه عامل الأيام بتاعته ما بين نهاري وليلي — كل يوم هيتكتب بميعاد الشيفت اللي كان فيه <b>يومها</b>. راجع الأيام فوق قبل ما تأكّد.</div>';
     if (d.skipped.length) h += '<details style="margin-top:6px"><summary class="jb" style="cursor:pointer">اللي هيتساب وليه</summary>' + d.skipped.map(function (s) { return '<div class="jb">' + esc_(s.name) + ' — ' + esc_(s.date) + ' ' + TY[s.type || ''] + ': ' + esc_(s.why) + '</div>'; }).join('') + '</details>';
     if (d.items.length) h += '<button class="btn-primary" style="margin-top:8px" onclick="admBpRngGo_()">✅ اكتب ' + d.items.length + ' خانة</button><div id="bpRProg" class="board-info"></div>';
     else h += '<div class="board-empty">مفيش خانات فاضية تتكتب في الفترة دي.</div>';
