@@ -12,6 +12,10 @@
 <title>تسجيل الحضور والانصراف</title>
 <script src="config.js"></script>
 <script>
+// 🏷️ رقم نسخة الموقع — غيّره مع كل نسخة (ومعاه CACHE في sw.js)
+var SITE_VER = 'v70', SRV_VER_ = '';
+function verShow_(v) { if (v !== undefined) SRV_VER_ = v || 'قديم (قبل v5.6)'; var el = document.getElementById('verBadge'); if (el) el.textContent = '📱 الموقع ' + SITE_VER + ' · 🖥️ السيرفر ' + (SRV_VER_ || '…'); }
+
 /* 🚚 (1) الموقع القديم: لو config فيه MOVE_TO → يحوّل للموقع الموحّد ومعاه بصمة الجهاز (علشان قفل الأجهزة مايرفضوش) */
 (function(){
   try{
@@ -658,6 +662,7 @@ function bootInit_() {
   var timer = setTimeout(fromCache_, 4000);
   google.script.run.withSuccessHandler(function (p) {
     clearTimeout(timer);
+    try { if (p && !p.blocked && !p.passwordRequired) verShow_(p.ver); } catch (eV) {}
     if (p && !p.blocked && !p.passwordRequired) cacheInit_(p);
     if (shown) {
       // اتفتحت بالنسخة المحفوظة؛ حدّث البيانات من غير ما نعيد رسم الشاشة
@@ -998,7 +1003,7 @@ function admLogin() {
   var v = document.getElementById('admPwInput').value;
   if (!v) return;
   admPw = v; document.getElementById('admPwInput').value = '';
-  admCall('ping', {}, function (d) { admSwPendN_ = (d && d.swapPending) || 0; admReqN_ = (d && d.reqPending) || 0;
+  admCall('ping', {}, function (d) { try { verShow_(d && d.ver); } catch (eV) {} admSwPendN_ = (d && d.swapPending) || 0; admReqN_ = (d && d.reqPending) || 0;
     admRole_ = (d && d.role) || 'main'; admWho_ = (d && d.who) || ''; admPerms_ = (d && d.perms) || { view: 1, punch: 1, req: 1 };
     hide('admGate'); show('admBody'); var g = admAfterLogin_ || (admHomeOn_() ? 'home' : 'sum'); admGo(admTabOk_(g) ? g : 'sum'); admAfterLogin_ = ''; admReqPoll_(); });
 }
@@ -6860,5 +6865,6 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 window.addEventListener('focus', function () { setTimeout(flushQueue_, 600); });
 setTimeout(function () { loadOfflineCfg_(); renderOffline_(); renderAttHist_(); flushQueue_(); }, 1500);
 </script>
+<div id="verBadge" style="position:fixed;bottom:3px;left:6px;font-size:11px;color:#64748b;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 6px;z-index:9999;pointer-events:none;direction:rtl">📱 الموقع v70 · 🖥️ السيرفر …</div>
 </body>
 </html>
