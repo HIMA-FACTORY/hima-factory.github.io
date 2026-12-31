@@ -13,8 +13,8 @@
 <script src="config.js"></script>
 <script>
 // 🏷️ رقم نسخة الموقع — غيّره مع كل نسخة (ومعاه CACHE في sw.js)
-var SITE_VER = 'v70', SRV_VER_ = '';
-function verShow_(v) { if (v !== undefined) SRV_VER_ = v || 'قديم (قبل v5.6)'; var el = document.getElementById('verBadge'); if (el) el.textContent = '📱 الموقع ' + SITE_VER + ' · 🖥️ السيرفر ' + (SRV_VER_ || '…'); }
+var SITE_VER = 'v71', SRV_VER_ = '';
+function verShow_(v) { if (v !== undefined) SRV_VER_ = v || 'قديم (قبل v5.7)'; var el = document.getElementById('verBadge'); if (el) el.textContent = '📱 الموقع ' + SITE_VER + ' · 🖥️ السيرفر ' + (SRV_VER_ || '…'); }
 
 /* 🚚 (1) الموقع القديم: لو config فيه MOVE_TO → يحوّل للموقع الموحّد ومعاه بصمة الجهاز (علشان قفل الأجهزة مايرفضوش) */
 (function(){
@@ -1957,11 +1957,13 @@ function admRgPrev_(p, boxId) {
       var x = d.per[nm], sh = x.sh || {}, ds = Object.keys(sh).sort(), g = { 'نهاري': [], 'ليلي': [] };
       ds.forEach(function (dt) { (g[sh[dt].s] = g[sh[dt].s] || []).push(dt.slice(8)); });
       var line = ['نهاري', 'ليلي'].filter(function (k) { return g[k].length; }).map(function (k) { return (k === 'ليلي' ? '🌙 ليلي: ' : '☀️ نهاري: ') + g[k].join('، '); }).join('<br>');
-      h += '<div class="jb" style="padding:4px 0;border-bottom:1px dashed #e5e7eb">• <b>' + esc_(nm) + '</b>: يتكتب <b>' + x.w + '</b>' + (x.s ? ' · يتساب ' + x.s : '') +
+      h += '<div class="jb" style="padding:4px 0;border-bottom:1px dashed #e5e7eb">• <b>' + esc_(nm) + '</b>: يتكتب <b>' + x.w + '</b>' + (x.c ? ' (منهم <b style="color:#b45309">' + x.c + '</b> تعديل)' : '') + (x.s ? ' · يتساب ' + x.s : '') +
         (line ? '<div style="margin:3px 14px 0 0">' + line + '</div>' : '') +
         (ds.length ? '<details style="margin:2px 14px 0 0"><summary style="cursor:pointer">ليه الشيفت ده؟</summary>' + ds.map(function (dt) { return '<div>' + esc_(dt.slice(5)) + ' — ' + esc_(sh[dt].s) + ' (' + esc_(sh[dt].src) + ')</div>'; }).join('') + '</details>' : '') + '</div>';
     });
     if (Object.keys(d.per).some(function (nm) { var sh = d.per[nm].sh || {}; var a = {}; Object.keys(sh).forEach(function (k) { a[sh[k].s] = 1; }); return Object.keys(a).length > 1; })) h += '<div class="board-info" style="text-align:right;margin-top:6px">🔁 فيه عامل الأيام بتاعته ما بين نهاري وليلي — كل يوم هيتكتب بميعاد الشيفت اللي كان فيه <b>يومها</b>. راجع الأيام فوق قبل ما تأكّد.</div>';
+    var chg = d.items.filter(function (it) { return it.old; });
+    if (chg.length) h += '<div style="margin-top:6px;padding:8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:10px"><b>✏️ هيتعدّل ' + chg.length + ' وقت متسجّل:</b>' + chg.map(function (it) { return '<div class="jb">' + esc_(it.name) + ' — ' + esc_(it.date.slice(5)) + ' ' + TY[it.type] + ': <s>' + esc_(it.old) + '</s> ← <b>' + esc_(it.time) + '</b></div>'; }).join('') + '</div>';
     if (d.skipped.length) h += '<details style="margin-top:6px"><summary class="jb" style="cursor:pointer">اللي هيتساب وليه</summary>' + d.skipped.map(function (s) { return '<div class="jb">' + esc_(s.name) + ' — ' + esc_(s.date) + ' ' + TY[s.type || ''] + ': ' + esc_(s.why) + '</div>'; }).join('') + '</details>';
     if (d.items.length) h += '<button class="btn-primary" style="margin-top:8px" onclick="admRgGo_(\'' + boxId + '\')">✅ اكتب ' + d.items.length + ' خانة</button><div id="' + boxId + 'P" class="board-info"></div>';
     else h += '<div class="board-empty">مفيش خانات فاضية تتكتب في الأيام دي.</div>';
@@ -2286,6 +2288,7 @@ function admBpRngHtml_() {
     '<label class="adm-lbl">الوقت</label><select id="bpRM" onchange="document.getElementById(\'bpRC\').style.display=this.value===\'custom\'?\'flex\':\'none\'">' +
     '<option value="default">ميعاد الشيفت الافتراضي</option><option value="exc">مواعيد الاستثناء (⏱️) — ولو مالوش: الافتراضي</option><option value="custom">وقت أكتبه</option></select>' +
     '<div id="bpRC" style="display:none;gap:6px;margin-top:6px"><label style="flex:1">حضور<input type="time" id="bpRIn"></label><label style="flex:1">انصراف<input type="time" id="bpROut"></label></div>' +
+    '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:8px;border:1px dashed #f59e0b;border-radius:10px;background:#fffbeb;cursor:pointer"><input type="checkbox" id="bpROver" style="width:22px;height:22px;flex:0 0 auto;margin:2px 0 0"><span>✏️ <b>عدّل المواعيد المتسجّلة كمان</b> (يكتب فوقها بالوقت اللي فوق)<br><span class="jb">الغياب والإجازة والإذن ويوم الراحة برضه مش هيتلمسوا. المعاينة هتوريك كل وقت قديم ← الجديد.</span></span></label>' +
     '<button class="btn-secondary" style="margin-top:8px" onclick="admBpRngPrev_()">👁️ معاينة (مش هيكتب حاجة)</button><div id="bpRP"></div></details>';
 }
 function admBpRngPre_() {   // جاي من ⏱️ الاستثناءات: الاسم متعلّم واللوحة مفتوحة
@@ -2297,7 +2300,8 @@ function admBpRngPre_() {   // جاي من ⏱️ الاستثناءات: الا
 }
 function admBpRngPrev_() {
   var names = admBpChecked_(); if (!names.length) { admMsg('علّم على الأسماء فوق الأول.', true); return; }
-  var p = { names: names, from: admVal_('bpFrom'), to: admVal_('bpTo'), types: admVal_('bpRT'), mode: admVal_('bpRM'), inT: admVal_('bpRIn'), outT: admVal_('bpROut') };
+  var ovEl = document.getElementById('bpROver');
+  var p = { names: names, from: admVal_('bpFrom'), to: admVal_('bpTo'), types: admVal_('bpRT'), mode: admVal_('bpRM'), inT: admVal_('bpRIn'), outT: admVal_('bpROut'), over: !!(ovEl && ovEl.checked) };
   var box = document.getElementById('bpRP'); if (box) box.innerHTML = '<div class="board-info">⏳ بيحسب...</div>';
   admCall('rangePlan', p, function (d) {
     admBp_.plan = d;
@@ -2307,11 +2311,13 @@ function admBpRngPrev_() {
       var x = d.per[nm], sh = x.sh || {}, ds = Object.keys(sh).sort(), g = { 'نهاري': [], 'ليلي': [] };
       ds.forEach(function (dt) { (g[sh[dt].s] = g[sh[dt].s] || []).push(dt.slice(8)); });
       var line = ['نهاري', 'ليلي'].filter(function (k) { return g[k].length; }).map(function (k) { return (k === 'ليلي' ? '🌙 ليلي: ' : '☀️ نهاري: ') + g[k].join('، '); }).join('<br>');
-      h += '<div class="jb" style="padding:4px 0;border-bottom:1px dashed #e5e7eb">• <b>' + esc_(nm) + '</b>: يتكتب <b>' + x.w + '</b>' + (x.s ? ' · يتساب ' + x.s : '') +
+      h += '<div class="jb" style="padding:4px 0;border-bottom:1px dashed #e5e7eb">• <b>' + esc_(nm) + '</b>: يتكتب <b>' + x.w + '</b>' + (x.c ? ' (منهم <b style="color:#b45309">' + x.c + '</b> تعديل)' : '') + (x.s ? ' · يتساب ' + x.s : '') +
         (line ? '<div style="margin:3px 14px 0 0">' + line + '</div>' : '') +
         (ds.length ? '<details style="margin:2px 14px 0 0"><summary style="cursor:pointer">ليه الشيفت ده؟</summary>' + ds.map(function (dt) { return '<div>' + esc_(dt.slice(5)) + ' — ' + esc_(sh[dt].s) + ' (' + esc_(sh[dt].src) + ')</div>'; }).join('') + '</details>' : '') + '</div>';
     });
     if (Object.keys(d.per).some(function (nm) { var sh = d.per[nm].sh || {}; var a = {}; Object.keys(sh).forEach(function (k) { a[sh[k].s] = 1; }); return Object.keys(a).length > 1; })) h += '<div class="board-info" style="text-align:right;margin-top:6px">🔁 فيه عامل الأيام بتاعته ما بين نهاري وليلي — كل يوم هيتكتب بميعاد الشيفت اللي كان فيه <b>يومها</b>. راجع الأيام فوق قبل ما تأكّد.</div>';
+    var chg = d.items.filter(function (it) { return it.old; });
+    if (chg.length) h += '<div style="margin-top:6px;padding:8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:10px"><b>✏️ هيتعدّل ' + chg.length + ' وقت متسجّل:</b>' + chg.map(function (it) { return '<div class="jb">' + esc_(it.name) + ' — ' + esc_(it.date.slice(5)) + ' ' + TY[it.type] + ': <s>' + esc_(it.old) + '</s> ← <b>' + esc_(it.time) + '</b></div>'; }).join('') + '</div>';
     if (d.skipped.length) h += '<details style="margin-top:6px"><summary class="jb" style="cursor:pointer">اللي هيتساب وليه</summary>' + d.skipped.map(function (s) { return '<div class="jb">' + esc_(s.name) + ' — ' + esc_(s.date) + ' ' + TY[s.type || ''] + ': ' + esc_(s.why) + '</div>'; }).join('') + '</details>';
     if (d.items.length) h += '<button class="btn-primary" style="margin-top:8px" onclick="admBpRngGo_()">✅ اكتب ' + d.items.length + ' خانة</button><div id="bpRProg" class="board-info"></div>';
     else h += '<div class="board-empty">مفيش خانات فاضية تتكتب في الفترة دي.</div>';
@@ -2321,7 +2327,8 @@ function admBpRngPrev_() {
 function admBpRngGo_() {
   if (admBpBusy_) return;
   var d = admBp_.plan; if (!d || !d.items.length) return;
-  if (!confirm('كتابة ' + d.items.length + ' خانة (' + d.from + ' ← ' + d.to + ')؟\nالخانات المتسجّلة والغياب والإجازات مش هتتلمس.')) return;
+  var nChg = d.items.filter(function (it) { return it.old; }).length;
+  if (!confirm('كتابة ' + d.items.length + ' خانة (' + d.from + ' ← ' + d.to + ')؟\n' + (nChg ? '⚠️ منهم ' + nChg + ' وقت متسجّل هيتغيّر (اتأكد من القايمة الصفرا).\nالغياب والإجازات مش هتتلمس.' : 'الخانات المتسجّلة والغياب والإجازات مش هتتلمس.'))) return;
   var items = d.items.slice();
   admBpBusy_ = true;
   var prog = document.getElementById('bpRProg');
@@ -6865,6 +6872,6 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 window.addEventListener('focus', function () { setTimeout(flushQueue_, 600); });
 setTimeout(function () { loadOfflineCfg_(); renderOffline_(); renderAttHist_(); flushQueue_(); }, 1500);
 </script>
-<div id="verBadge" style="position:fixed;bottom:3px;left:6px;font-size:11px;color:#64748b;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 6px;z-index:9999;pointer-events:none;direction:rtl">📱 الموقع v70 · 🖥️ السيرفر …</div>
+<div id="verBadge" style="position:fixed;bottom:3px;left:6px;font-size:11px;color:#64748b;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 6px;z-index:9999;pointer-events:none;direction:rtl">📱 الموقع v71 · 🖥️ السيرفر …</div>
 </body>
 </html>
