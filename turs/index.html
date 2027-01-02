@@ -789,7 +789,7 @@ const subFor=(c,sd)=>{const me=SROLE[sd],w=c.who&&c.who.length?c.who:['op','fore
    نفس قاعدة السيرفر: محدش بيتحسب عليه إلا الوقت اللي كان موجود فيه، وعلى الشاشة اللي ماسكها.
    COV() = {op:'op'|'asst'|null, asst:..., fore:..., elec:...}  (null = محدش عليها — البنود موقوفة مش متأخرة) */
 const SIDEOF={op:'التشغيل',asst:'المساعد',fore:'العمال',elec:'الكهربائي',prod:'التشغيل'};
-function covPres(r){if(!D)return true;const AR=D.arriveRoles||[];if(!AR.includes(r))return !((D.absent||{})[r]);if(r===ROLE&&typeof arrivedMe==='function'){const a=arrivedMe();if(a)return !a.left}const A=Object.values((D.arrived||{})[r]||{});if(A.some(x=>x&&!x.left))return true;
+function covPres(r){if(!D)return true;const AR=D.arriveRoles||[];if(!AR.includes(r))return !((D.absent||{})[r]);if(r===ROLE&&typeof arrivedMe==='function'){const a=arrivedMe();if(a)return !a.left}if(D.cov&&Object.values(D.cov).includes(r))return true; /* 🧮 السيرفر شايفه موجود (وصل أو اشتغل من غير «وصلت») — زي المحاسبة بالظبط */const A=Object.values((D.arrived||{})[r]||{});if(A.some(x=>x&&!x.left))return true;
  /* زي السيرفر: اللي اشتغل من غير ما يدوس «وصلت» موجود (عند المدير من سجل الإيكيب) */
  const L={op:'المشغل',asst:'مساعد المشغل',fore:'رئيس العمال',elec:'الكهربائي'}[r];return !A.length&&!!L&&(D.feed||[]).some(x=>x.role===L&&!/وصلت|مشيت/.test(x.type||''))}
 function COV(){const o={prod:'prod'};if(!D)return {op:'op',asst:'asst',fore:'fore',elec:'elec',prod:'prod'};const CF=D.covCfg||{},hA=!!(D.ctrl&&D.ctrl.holder==='asst');
@@ -799,7 +799,8 @@ function COV(){const o={prod:'prod'};if(!D)return {op:'op',asst:'asst',fore:'for
  return o}
 /* الشاشة دي مع اللي ماسكها من إمتى — البنود بتبدأ عليه من الوقت ده (مش متأخرات من قبل ما يوصل أو يستلم) */
 const COVSEEN={};
-function COVF(scr){if(!D)return 0;const c=COV()[scr],cu=D.cur||{};if(!c)return 0;const sv=!!(D.cov&&D.cov[scr]===c);let f=sv?(+((D.covSince||{})[scr])||0):0;
+function COVS(scr){if(!D)return 0;const c=COV()[scr],cu=D.cur||{};if(!c)return 0;const sv=!!(D.cov&&D.cov[scr]===c);let f=sv?(+((D.covSince||{})[scr])||0):0;if(!sv&&c!==scr){const k=scr+'|'+c;COVSEEN[k]=COVSEEN[k]||NOW();f=Math.max(f,COVSEEN[k])}if(c===ROLE&&typeof arrivedMe==='function'){const a=arrivedMe();if(a&&a.at)f=Math.max(f,+a.at)}return f>(+cu.from||0)?f:0} /* 🧮 الشاشة دي مع اللي ماسكها من إمتى بالظبط — زي المحاسبة (من غير سماح) */
+function COVF(scr){if(!D)return 0;const c=COV()[scr],cu=D.cur||{};if(!c)return 0;if(scr==='elec'&&c==='elec')return 0; /* ⚡ الكهربائي: زي السيرفر — لو وصل، كل مواعيد الإيكيب عليه حتى اللي قبل وصوله */const sv=!!(D.cov&&D.cov[scr]===c);let f=sv?(+((D.covSince||{})[scr])||0):0;
  if(!sv&&c!==scr){const k=scr+'|'+c;COVSEEN[k]=COVSEEN[k]||NOW();f=Math.max(f,COVSEEN[k])} /* اتبدلت هنا قبل ما السيرفر يعرف: من أول ما شفناها */
  if(c===ROLE&&typeof arrivedMe==='function'){const a=arrivedMe();if(a&&a.at)f=Math.max(f,+a.at)}
  return f>(+cu.from||0)+60000?f:0}
@@ -824,62 +825,99 @@ function regList(k){const G=D.regs||{},cu=D.cur||{},R=(G.day===cu.day&&G.shift==
 function regAdd(k,t){if(!k)return;window.__regLoc=(window.__regLoc||[]).filter(x=>NOW()-x.t<864e5);window.__regLoc.push({k,t:t||NOW()});try{LS.set('regLoc',window.__regLoc)}catch(e){}}
 try{window.__regLoc=LS.get('regLoc')||[]}catch(e){window.__regLoc=[]}
 const segOv=(L,a,b)=>(L||[]).reduce((t,g)=>t+Math.max(0,Math.min(b,g[1]||b)-Math.max(a,g[0])),0); /* الفترة اللي لسه مفتوحة محسوبة إنها مكمّلة (زي المحاسبة) */
-function gridDue(ev,key,F,o){o=o||{};const c=D.cur||{},now=NOW(),ws=+c.from,we=+c.to||Infinity;if(!ws||!(ev>0)||!(we>ws)||ev>=we-ws)return null;
- if(F&&/^ck\|الكهربائي\||^(vt|tk)\|elec\|/.test(key)&&COV().elec)F=0; /* ⚡ الكهربائي: بعد ما يقول «وصلت» كل بنود الإيكيب عليه (زي المحاسبة) */
- const G=D.regs;if(!G||G.day!==c.day||G.shift!==c.shift)return null; /* لسه ما وصلش حساب الإيكيب ده من السيرفر: الطريقة القديمة لحد ما يوصل */
- const st0=D.state||{},run=(G.run||[]).slice(),ret=G.ret||[];if(st0.line==='ينتج'&&+st0.since&&!run.some(g=>!g[1]))run.push([+st0.since,0]); /* المصنع شغال دلوقتي حتى لو السيرفر لسه ما بعتش */
- const R=regList(key),used=R.map(()=>0),LATE=LATEM(),CL=CLOSEM(),S=[];
- for(let k=0;ws+(k+1)*ev<=we+1&&k<400;k++)S.push({a:k?ws+k*ev:ws-30*6e4,t:ws+(k+1)*ev});
- S.forEach((x,i)=>{if(x.a>now)return;const a0=Math.max(x.a,ws);
-  if(o.prod&&segOv(run,x.a,x.t)<ev/2)x.idle=1;else if(o.noret&&x.t>a0&&segOv(ret,a0,x.t)>=(x.t-a0)/2){x.idle=1;x.ro=1}
-  if(!x.idle&&F&&a0<F-6e4)x.skip=1;if(x.idle||x.skip)return;
-  let j=R.findIndex((e,q)=>!used[q]&&e>=x.a&&e<=x.t+LATE);if(j<0){const nx=S[i+1],lim=Math.min(nx?nx.t:we+36e5,CL?x.t+CL:Infinity);j=R.findIndex((e,q)=>!used[q]&&e>x.t+LATE&&e<=lim)}if(j>=0){used[j]=1;x.done=1}});
- let idle=null;for(let i=0;i<S.length;i++){const x=S[i],nx=S[i+1];if(x.done||x.skip)continue;if(x.idle){if(x.a<=now&&x.t>=now-ev)idle=idle||x;continue}
-  if(x.t<=now){const open=(!CL||now<=x.t+CL)&&(!nx||now<nx.t);if(!open)continue} /* 🔒 بيتقفل بعد مهلته أو لما اللي بعده ييجي — زي المحاسبة */
-  if(idle&&x.a>now)return{idle:1,ro:idle.ro,due:x.t,ev};return{due:x.t,ev}}
- return idle?{idle:1,ro:idle.ro}:{none:1}}
-const isEvery=sp=>sp&&sp.m!=='times'&&sp.m!=='once'&&!(sp.base==='clock'&&sp.at);
-/* 🔢 عدد مرات في الإيكيب: المهم اتعمل كام مرة من المطلوب — كل تسجيل بينه وبين اللي قبله الفرق المطلوب بيتحسب مرة، ومفيش تأخير على ميعاد */
-function countDue(sp,key){const c=D.cur||{},now=NOW(),ws=+c.from,we=+c.to||Infinity;if(!ws)return null;const N=Math.max(1,Math.min(48,Math.round(+sp.n||1))),gp=Math.max(0,+sp.gap||0)*6e4;
- const C=[];regList(key).filter(t=>t>=ws-30*6e4&&t<=we+36e5).forEach(t=>{if(!C.length||t-C[C.length-1]>=gp)C.push(t)});
- if(C.length>=N)return{done:1,why:'✓ اتعمل '+C.length+' من '+N+' — خلص المطلوب في الإيكيب ده'};
- const last=C[C.length-1]||0;let due=Math.max(now,last+gp);
- if((sp.times||[]).length){const d0=new Date(ws);const T=sp.times.map(h=>{const q=String(h).split(':').map(Number);let t=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate(),q[0]||0,q[1]||0).getTime();if(t<ws)t+=864e5;return t}).filter(t=>t>=ws&&t<=we).sort((a,b)=>a-b);const tk=T[C.length];if(tk)due=Math.max(tk,last+gp)}
- if(due<now)due=now;return{due,ev:gp||36e5,cnt:C.length,N,q:1,why:'🔢 اتعمل '+C.length+' من '+N}}
-function occDue(sp,key){const N=Math.max(1,+sp.n||1),hm0=String(sp.at).split(':').map(Number),d0=String(sp.from).split('-').map(Number),A0=new Date(d0[0],d0[1]-1,d0[2],hm0[0]||0,hm0[1]||0).getTime(),P=N*864e5,now=NOW(),CL=CLOSEM()||Math.max(LATEM(),36e5),R=regList(key);
- if(!(A0>0))return null;let o=A0+Math.max(0,Math.floor((now-A0)/P))*P;if(o>now)return{due:o,ev:P};
- const done=R.some(t=>t>=o-3*36e5);if(done||now>o+CL)o+=P;return{due:o,ev:P}} /* 📅 كل N يوم الساعة X — بالدور من أول يوم اخترته (مش من آخر مرة اتعملت) */
-function tDue(sp,lastAt,defBase,floor,key){if(key&&sp&&sp.m==='count'){const c=D.cur||{};if(sp.sh&&sp.sh!=='both'&&c.shift&&c.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return{off:1};const r=countDue(sp,key);if(r)return r}
- if(key&&sp&&sp.m!=='times'&&sp.m!=='once'&&sp.base==='clock'&&sp.at&&sp.u==='day'&&sp.from){const c=D.cur||{};if(sp.sh&&sp.sh!=='both'&&c.shift&&c.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return{off:1};const r=occDue(sp,key);if(r)return r}if(key&&isEvery(sp)){const c=D.cur||{};if(sp.sh&&sp.sh!=='both'&&c.shift&&c.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return{off:1};const ev=Math.max(1,+sp.n||1)*(TU[sp.u]||6e4),g=gridDue(ev,key,floor,{prod:sp.prod||sp.base==='prod',noret:sp.noret});if(g)return g.none?{done:1,why:'✓ مفيش ميعاد تاني في الإيكيب ده'}:g.idle?{idle:1,ro:g.ro}:{due:g.due,ev}}
- return tDue1(sp,lastAt,defBase,floor)}
-function tDue1(sp,lastAt,defBase,floor){const st=D.state||{};let s0=0,why=null;  if(sp&&sp.prod&&st.line!=='ينتج'){s0=+st.since||0;why={idle:1}}  else if(sp&&sp.noret&&retOnly(st)){const o=(st.open||[]).find(o=>o.type==='طاقة مخفضة'&&o.mach==='ريتور بس');s0=o?+o.since||0:0;why={idle:1,ro:1}}  if(why){const r=tDue0(Object.assign({},sp,{prod:false,noret:false}),lastAt,defBase,floor);if(r&&r.due&&s0&&r.due<=s0&&(!CLOSEM()||NOW()<=r.due+CLOSEM()))return r;return why}  return tDue0(sp,lastAt,defBase,floor)}
-function tDue0(sp,lastAt,defBase,floor){const c=D.cur||{},now=NOW(),st=D.state||{};lastAt=+lastAt||0;const L0=lastAt,F=+floor||0;if(F&&sp.m!=='once')lastAt=Math.max(lastAt,F); /* 🎛 F = من إمتى الشاشة دي عليه: اللي قبلها مش عليه */
- if(sp.sh&&sp.sh!=='both'&&c.shift&&c.shift!==(sp.sh==='day'?'نهاري':'ليلي'))return{off:1};
- if(sp.prod&&st.line!=='ينتج')return{idle:1};
- if(sp.noret&&retOnly(st))return{idle:1,ro:1}; /* ♻ القسم ده مش شغال والمصنع ريتور بس */
- if(sp.m==='times'){const d0=new Date(c.from||now),S=[];for(let k=-1;k<=1;k++)(sp.times||[]).forEach(h=>{const[a,b]=String(h).split(':').map(Number);if(isNaN(a))return;const ms=atHM(d0.getTime(),a,b,k);if(ms>=(c.from||-Infinity)&&ms<=(c.to||Infinity))S.push(ms)});S.sort((a,b)=>a-b);
-  const OP=OPENM(),CL=CLOSEM(),passed=S.filter(x=>x<=now&&!(CL&&now>x+CL)).pop(),due=passed&&lastAt<passed-OP?passed:S.find(x=>x>now&&lastAt<x-OP);if(!due)return{none:1}; /* اللي سجّل وهي «⏳ فتحت» قبل ميعادها: اتحسبتله — ما ترجعلوش تاني أول ما الساعة تيجي */const prev=S.filter(x=>x<due).pop()||c.from||due-36e5;return{due,ev:Math.max(6e4,due-prev)}}
- if(sp.m==='once'){if(c.from&&L0>=c.from-EARLY())return{done:1};const a=Math.max(c.from||now,F),b=c.to||now+8*36e5;const R1=sp.once==='start'?{due:a+15*6e4,ev:15*6e4}:sp.once==='end'?{due:b-30*6e4,ev:Math.max(6e4,b-30*6e4-a)}:{due:b-5*6e4,ev:Math.max(6e4,b-a)};if(CLOSEM()&&now>R1.due+CLOSEM())return{none:1,why:'🔒 اتقفل — ميعاده عدّى'};return R1}
- const n=Math.max(1,+sp.n||1),ev=n*(TU[sp.u]||6e4);
- if(sp.base==='clock'&&sp.at){const[a,b]=String(sp.at).split(':').map(Number);const days=sp.u==='day'?n:1;let ms;
-  if(lastAt){const L2=lastAt+OPENM();ms=atHM(L2,a,b,0);if(ms<=L2)ms+=864e5;ms+=(days-1)*864e5}else{ms=atHM(now,a,b,0)}
-  return{due:ms,ev:days*864e5}}
- const base=sp.base==='shift'?Math.max(c.from&&lastAt>=c.from-EARLY()?lastAt:0,c.from||0):sp.base==='prod'?Math.max(lastAt,st.line==='ينتج'&&st.since?st.since:0):(lastAt||defBase||c.from||now);
- return{due:clDue(base+ev,ev),ev}}
+/*ENG>*/
+/* 🧮 محرّك المواعيد الواحد — نفس الكود ده بالحرف في السيرفر (المحاسبة · شغلي · متابعة فرد) وفي الموبايل (المربعات · عليك دلوقتي).
+   مفيش حساب مواعيد تاني في أي حتة. أي تعديل في طريقة الحساب بيتعمل هنا بس، وبيتنسخ للموبايل مع كل نسخة.
+   slots: المواعيد المطلوبة في الإيكيب · judge: مين عليه كل ميعاد + أنهي تسجيل اتحسب لأنهي ميعاد + حالته (في ميعاده/متأخر/لسه مفتوح/ما اتعملش/مش بينتج/موقوف) */
+const ENG_VER = 'e3';
+const ENG = {
+  slots(leg, sp, C) { const ws = C.ws, we = C.we, last = +C.last || 0, EA = 30 * 6e4, U = { min: 6e4, hour: 36e5, day: 864e5 };
+    const hm = h => { const m = String(h).match(/(\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : 0; };
+    const times = L => { const out = []; (L || []).forEach(h => { if (!/\d/.test(String(h))) return; const m = hm(h); [0, 864e5].forEach(o => { const b = C.mid(ws) + o + m * 6e4; if (b >= ws && b <= we && out.indexOf(b) < 0) out.push(b); }); }); out.sort((a, b) => a - b); return out.map((t, i) => ({ t, a: i ? out[i - 1] + 1 : ws - EA, fix: 1 })); };
+    const once = w => [{ t: w === 'start' ? ws + 15 * 6e4 : w === 'end' ? we - 30 * 6e4 : we, a: ws - 120 * 6e4, any: w === 'any' || w === 'end', once: w }];
+    const iv = (ev, prod) => { const out = []; for (let k = 0; ws + (k + 1) * ev <= we + 1 && k < 500; k++) { const a = ws + k * ev, t = a + ev; out.push({ t, a: k ? a : a - EA, idle: !!prod && C.runOv(a, t) < ev / 2 }); } return out; };
+    /* 🗓 البنود الطويلة (المدة أطول من الإيكيب — كل كام يوم/ساعة «من آخر مرة»): ميعادها = آخر مرة + المدة، ولو عدّى قبل الإيكيب يبقى مطلوب من أوله — وبتتقفل بعد المهلة زي أي بند */
+    const long = ev => { if (last && last + ev > we) return { off: 'مش مطلوبة — آخر مرة ' + C.fmt(last) }; const t = Math.max(ws, (last || 0) + ev); return [{ t, a: t - EA, lng: 1 }]; };
+    let R;
+    if (sp) { if (sp.sh && sp.sh !== 'both' && C.sh !== (sp.sh === 'day' ? 'نهاري' : 'ليلي')) return { off: 'مطلوبة ' + (sp.sh === 'day' ? 'نهاري' : 'ليلي') + ' بس' };
+      if (sp.m === 'times') R = times(sp.times || []);
+      else if (sp.m === 'once') R = once(sp.once || 'any');
+      else if (sp.m === 'count') { /* 🔢 عدد مرات في الإيكيب: المهم اتعمل كام مرة من المطلوب — من غير ميعاد بالظبط */ const N = Math.max(1, Math.min(48, Math.round(+sp.n || 1))), gp = Math.max(0, +sp.gap || 0) * 6e4; let L = (sp.times || []).length ? times(sp.times).slice(0, N) : []; if (!L.length) { const P = (we - ws) / N; for (let k = 0; k < N; k++) L.push({ t: Math.round(ws + (k + 0.5) * P) }); } R = L.map(x => ({ t: x.t, a: ws - EA, q: 1, fix: 1, gap: gp, tm: (sp.times || []).length ? 1 : 0, N })); }
+      else { const ev = Math.max(1, +sp.n || 1) * (U[sp.u] || 6e4);
+        if (sp.base === 'clock' && sp.at && sp.u === 'day' && sp.from) { /* 📅 كل N يوم الساعة X بدءاً من يوم معيّن — بالدور، مش من آخر مرة */ const N = Math.max(1, +sp.n || 1), A0 = C.at(String(sp.from), hm(sp.at)); R = times([sp.at]).filter(x => x.t >= A0 && Math.round((x.t - A0) / 864e5) % N === 0); if (!R.length) return { off: 'مش النهارده — كل ' + N + ' يوم الساعة ' + sp.at }; }
+        else if (sp.base === 'clock' && sp.at) { R = times([sp.at]); if (!R.length) return { off: 'ميعادها مش في الوردية دي' }; if (ev > 864e5 && last && last + ev - 36e5 > we) return { off: 'مش مطلوبة النهارده' }; }
+        else R = ev >= we - ws ? long(ev) : iv(ev, sp.prod || sp.base === 'prod'); } }
+    else { const g = leg || {}; if (g.once) R = once(g.once); else if ((g.times || []).length) R = times(g.times); else if (!(g.every > 0)) return { off: 'مالهاش ميعاد' };
+      else { const ev = g.every * 6e4; R = ev >= we - ws ? long(ev) : iv(ev, g.prod); } }
+    if (!Array.isArray(R)) return R;
+    if (sp && sp.noret) R.forEach(x => { const a0 = Math.max(x.a, ws), t0 = x.t; if (t0 > a0 && C.retOv(a0, t0) >= (t0 - a0) / 2) { x.idle = true; x.ro = 1; } }); // ♻ البند ده مش شغال والمصنع ريتور بس
+    return R; },
+  /* مين ماسك شاشة rk في اللحظة t من فترات الإيكيب L=[{a,b,c:{op,asst,fore,elec},n:{..أسماء}}] — و s = من إمتى نفس الشخص ماسكها */
+  segHold(L, rk, t) { const i = (L || []).findIndex(g => g.a <= t && t < g.b); if (i < 0) return null; const g = L[i], c = g.c[rk]; if (c == null) return null; const n = (g.n || {})[rk] || ''; let s = g.a; for (let j = i - 1; j >= 0; j--) { if (L[j].c[rk] === c && ((L[j].n || {})[rk] || '') === n) s = L[j].a; else break; } return { c, n, s }; },
+  /* C: {ws, weF, now, LATE, CLOSE, rk, hold(t)→{c,n,s}|null (s = من إمتى ماسك), elecAll, owner, hand, handT, nmz, rname} · E: [{at, by, lv}] */
+  judge(SL, E0, C) { const EA = 30 * 6e4, ws = C.ws, weF = C.weF, now = C.now, LATE = C.LATE, CLOSE = C.CLOSE, END = weF + 60 * 6e4, nmz = C.nmz || (x => String(x || '').trim());
+    const sl = SL.map(x => Object.assign({ st: '' }, x)), E = (E0 || []).map(e => ({ at: +e.at, by: e.by, lv: e.lv, u: 0 })).sort((a, b) => a.at - b.at);
+    /* 🎛 كل ميعاد بيتحسب على اللي كان ماسك الشاشة دي وقتها — ولو محدش (لسه ما وصلش/غايب/الشاشة موقوفة) الميعاد مش مطلوب من حد · والفترة اللي بدأ فيها حد يمسك الشاشة في نصها ما بتتحسبش عليه */
+    const curH = C.hold ? C.hold(Math.min(weF, now) - 1) : null; // اللي ماسك الشاشة دلوقتي (s = من إمتى)
+    sl.forEach(x => { if (x.lng && curH && curH.s > x.t) { x.t = curH.s; x.a = x.t - EA; } }); // 🗓 البند الطويل اللي ميعاده عدّى: بيبدأ على اللي ماسك الشاشة من وقت ما مسكها (مش متحسب عليه قبل ما ييجي)
+    if (C.elecAll) sl.forEach(x => { if (x.idle) return; x.cr = C.rk; x.who = C.owner || ''; }); // ⚡ الكهربائي: لو قال «وصلت» في الإيكيب، كل بنوده بتتحسب عليه
+    else if (C.hold && !C.hand) sl.forEach(x => { if (x.idle) return; const h1 = x.lng ? curH : C.hold(Math.min(x.t, now) - 1); if (!h1) { x.pause = 1; return; }
+      if (!x.fix && !x.any && !x.lng) { const h0 = C.hold(Math.max(ws, x.a + 1)); if (!h0 || h0.c !== h1.c || (h0.n && h1.n && nmz(h0.n) !== nmz(h1.n))) { x.pause = 1; return; } }
+      x.cr = h1.c; x.who = h1.n || (h1.c !== C.rk ? C.rname(h1.c) : ''); });
+    if (C.hold && C.hand && C.handT) sl.forEach(x => { if (x.idle) return; const t1 = (C.handT === 'start' ? Math.min(x.t || weF, now) : Math.min(weF, now)) - 1, h1 = C.hold(t1); if (!h1) return; const w = h1.n || (h1.c !== C.rk ? C.rname(h1.c) : ''); if (w) { x.cr = h1.c; x.who = w; } }); // 📥📤 الاستلام والتسليم على اللي كان ماسك
+    let qLast = 0;
+    if (sl.length && sl[0].q) { /* 🔢 بالعدد: كل تسجيل (بينه وبين اللي قبله الفرق المطلوب) بيتحسب مرة */ const gp = sl[0].gap || 0, U2 = []; E.forEach(e => { if (e.u || e.at < ws - 30 * 6e4 || e.at > END) return; const l2 = U2[U2.length - 1]; if (l2 && e.at - l2.at < gp) return; U2.push(e); }); let j = 0; sl.forEach(x => { if (x.idle || x.pause) return; const e = U2[j++]; if (e) { e.u = 1; x.st = 'ok'; x.at = e.at; x.by = e.by; x.lv = e.lv; } }); qLast = U2.length ? U2[U2.length - 1].at : 0; }
+    else sl.forEach((x, i) => { if (x.idle || x.pause) return; let e = E.find(e => !e.u && e.at >= x.a && (x.any ? e.at <= END : e.at <= x.t + LATE)); if (e) { e.u = 1; x.st = x.any || e.at <= x.t + LATE ? 'ok' : 'late'; x.at = e.at; x.by = e.by; x.lv = e.lv; return; }
+      const nx = sl[i + 1], lim = Math.min(nx ? nx.t : END, CLOSE ? x.t + CLOSE : Infinity); e = E.find(e => !e.u && e.at > x.t + LATE && e.at <= lim); if (e) { e.u = 1; x.st = 'late'; x.at = e.at; x.by = e.by; x.lv = e.lv; } }); // 🤝 كل ميعاد بالترتيب بياخد أول تسجيل في فترته — في ميعاده الأول، وبعدين المتأخر
+    let qFirst = 0; sl.forEach((x, xi) => { if (x.q && !x.st && weF > now) { if (x.pause) { x.st = 'pause'; return; } if (!qFirst) { qFirst = 1; if (now - qLast >= (x.gap || 0) && (!x.tm || x.t - 5 * 6e4 <= now)) { x.st = 'pend'; return; } } x.st = 'wait'; return; } /* 🔢 بالعدد: لسه الإيكيب شغال = مفيش تأخير */
+      if (!x.st && x.t > now) { x.st = 'wait'; return; } if (x.idle) { x.st = 'idle'; return; } if (x.pause) { x.st = 'pause'; return; }
+      if (!x.st && weF > now && now <= x.t + LATE) { x.st = 'pend'; return; } // لسه في المهلة
+      if (!x.st) { const nxS = sl[xi + 1], shut = (CLOSE && now > x.t + CLOSE) || (nxS && now >= nxS.t); /* 🔒 بيتقفل بعد مهلته أو لما ميعاده اللي بعده ييجي — اللي أقرب */ if (weF > now && !shut) { x.st = 'over'; x.lm = Math.round((now - x.t) / 6e4); } else { x.st = 'miss'; if (shut) x.cl = 1; } }
+      else if (x.st === 'late') x.lm = Math.round((x.at - x.t) / 6e4); });
+    return { sl, qLast, orph: E.filter(e => !e.u && e.at >= ws && e.at <= END) }; }
+};
+/*<ENG*/
+const ENGC={mid:ms=>atHM(ms,0,0,0),at:(ymd,m)=>dayStartZ(ymd)+m*6e4,fmt:ms=>{const d=fZ(ms);return p2(d.getUTCDate())+'/'+p2(d.getUTCMonth()+1)+' '+hm(ms)}};
+const engOv=(L,a,b)=>L.reduce((t,g)=>t+Math.max(0,Math.min(b,g[1])-Math.max(a,g[0])),0);
+/* فترات الإنتاج والريتور بتاعة الإيكيب (من السيرفر) + آخر حالة على الموبايل لو لسه السيرفر ما عرفهاش — الفترة المفتوحة محسوبة إنها مكمّلة زي المحاسبة */
+function engRun(){const G=D.regs||{},c=D.cur||{},ok=G.day===c.day&&G.shift===c.shift,st=D.state||{},run=(ok?G.run||[]:[]).map(g=>[+g[0],+g[1]||Infinity]),ret=(ok?G.ret||[]:[]).map(g=>[+g[0],+g[1]||Infinity]);
+ const oR=run.length&&run[run.length-1][1]===Infinity;if(st.line==='ينتج'&&+st.since&&!oR)run.push([+st.since,Infinity]);else if(st.line!=='ينتج'&&oR&&+st.since>run[run.length-1][0])run[run.length-1][1]=+st.since;
+ const ro=(st.open||[]).find(o=>o.type==='طاقة مخفضة'&&o.mach==='ريتور بس'),oT=ret.length&&ret[ret.length-1][1]===Infinity;if(ro&&!oT)ret.push([+ro.since||NOW(),Infinity]);else if(!ro&&oT)ret[ret.length-1][1]=NOW();return{run,ret}}
+const PLR=['op','asst','fore','elec'];
+/* 🎛 مين كان ماسك الشاشة دي في أي لحظة من الإيكيب: من سجل السيرفر (نفس اللي المحاسبة بتستخدمه) — وبعد آخر تحديث من السيرفر: الحالة الحالية على الموبايل */
+function engHold(rk,ws){const c0=D.cur||{},G=D.covSegs,L=G&&G.day===c0.day&&G.shift===c0.shift?(G.L||[]):[],tEnd=L.length?L[L.length-1].b:ws,live=COV()[rk],liveS=COVS(rk),lg=L[L.length-1];
+ return t=>{if(t<tEnd&&L.length)return ENG.segHold(L,rk,t);
+  if(lg&&D.cov&&D.cov[rk]===live&&lg.c[rk]===live){if(live==null)return null;return ENG.segHold(L,rk,lg.a)} /* مفيش تغيير من آخر تحديث من السيرفر */
+  if(live==null)return null;if(liveS&&t<liveS)return null;return{c:live,n:'',s:liveS||ws}}}
+/* 🧮 الميعاد الحالي لأي بند — من المحرّك الواحد (نفس المحاسبة بالحرف). kind/name/rk = نفس مفتاح الإعدادات، key = مفتاح التسجيلات، leg = التوقيت الأساسي لو مفيش توقيت خاص */
+function engDue(kind,name,rk,key,leg,lastAt,o){o=o||{};const c=D.cur||{},ws=+c.from,we=+c.to,now=NOW();if(!ws||!we)return{none:1,why:'مفيش إيكيب دلوقتي'};
+ const sp=kind==='hand'?null:tSpec(kind,name,o.sr||rk),G=D.regs||{},same=G.day===c.day&&G.shift===c.shift;let last=+((same&&G.lb)||{})[key]||0;if(!last&&+lastAt&&+lastAt<ws-18e5)last=+lastAt;
+ if(same&&G.eng&&G.eng!==ENG_VER&&!window.__engW){window.__engW=1;try{toast('⚠ نسخة الموبايل مختلفة عن السيرفر — اقفل البرنامج وافتحه تاني')}catch(e){}}
+ const RO=engRun(),SL=ENG.slots(leg,sp,{ws,we,sh:c.shift,last,runOv:(a,b)=>engOv(RO.run,a,b),retOv:(a,b)=>engOv(RO.ret,a,b),mid:ENGC.mid,at:ENGC.at,fmt:ENGC.fmt});
+ if(!Array.isArray(SL))return{off:1,why:SL.off};
+ const cov=!o.noCov&&ROLE!=='prod'&&PLR.includes(rk),hold=cov?engHold(rk,ws):(()=>({c:rk,n:'',s:ws})),holder=cov?COV()[rk]:rk;
+ const J=ENG.judge(SL,regList(key).map(at=>({at})),{ws,weF:we,now,LATE:LATEM(),CLOSE:CLOSEM(),rk,hold,elecAll:cov&&rk==='elec'&&!!holder,owner:NAME,hand:kind==='hand',handT:'',rname:r=>RLBL[r]||r});
+ const sl=J.sl,evOf=x=>{const i=sl.indexOf(x);return Math.max(6e4,x.t-(i>0?sl[i-1].t:ws))},cnt=sl.filter(x=>x.st==='ok'||x.st==='late').length,N=sl.length;
+ const own=sl.find(x=>x.st==='over'||x.st==='pend');
+ if(own){if(own.q)return{due:own.tm?Math.max(own.t,J.qLast+(own.gap||0)):now,ev:own.gap||36e5,q:1,cnt,N,st:own.st,why:'🔢 اتعمل '+cnt+' من '+N};return{due:own.t,ev:evOf(own),st:own.st}}
+ const cur=sl.find(x=>x.a<=now&&x.t>=now),nx=sl.find(x=>x.st==='wait');
+ if(cur&&cur.st==='pause'||nx&&nx.pause)return{pause:1,why:cov?covWhy(rk):''};
+ if(nx&&nx.idle)return{idle:1,ro:nx.ro};if(cur&&cur.idle)return{idle:1,ro:cur.ro};
+ if(nx){if(nx.q)return{due:Math.max(now,J.qLast+(nx.gap||0),nx.tm?nx.t:0),ev:nx.gap||36e5,q:1,cnt,N,st:'wait',why:'🔢 اتعمل '+cnt+' من '+N};return{due:nx.t,ev:evOf(nx),st:'wait'}}
+ if(sl.some(x=>x.q))return{done:1,why:'✓ اتعمل '+cnt+' من '+N+' — خلص المطلوب في الإيكيب ده'};
+ const lx=sl[sl.length-1];if(lx&&lx.st==='miss')return{none:1,why:'🔒 اتقفل — ميعاده عدّى'};
+ return cnt?{done:1}:{none:1}}
 const tWhy=r=>r.why?r.why:r.off?'مش في الوردية دي':r.none?'مفيش ميعاد تاني في الوردية دي':r.done?'✓ اتعمل — مفيش تاني في الوردية دي':r.ro?'♻ المصنع شغال ريتور بس — القسم ده مش شغال':r.idle?'المصنع مش بينتج':'';
 /* المتابعات الدورية (العمال/النظافة/الصيانة/الكهربائي): ميعاد واحد بيستخدمه العامل والمدير */
-function roundDue(k,c){const C=RCFG[k],L=C.last()[c.name],rr=RROLE(k,c),rc=rr==='master'?ROLE:rr,sp=tSpec(k,c.name,rr);
+function roundDue(k,c){const C=RCFG[k],L=C.last()[c.name],rr=RROLE(k,c),rc=rr==='master'?ROLE:rr;
  if((rc==='fore'||rc==='elec')&&!COV()[rc])return{due:null,ev:c.every*60000,why:covWhy(rc)}; /* 🎛 لسه ما وصلش: مش متأخر عليه */
- const F=(rc==='fore'||rc==='elec')?COVF(rc):0;
- const RK=({crew:'cr|',spots:'sp|',er:'er|',pm:'pm|'}[k]||'')+c.name;
- if(sp)return tDue(sp,L?L.at:0,C.free?((C.since&&C.since())||0):(D.crewBase||0),F,RK);
- if(!C.free&&RK){const g=gridDue(c.every*60000,RK,F);if(g)return g.none?{due:null,ev:c.every*60000,why:'✓ مفيش ميعاد تاني في الإيكيب ده'}:{due:g.due,ev:g.ev}} /* 🤝 نفس حساب المحاسبة */
- const mine=L&&(C.free||sameShift(L)),base=Math.max(C.free?(L?L.at:((C.since&&C.since())||NOW())):Math.max(mine?L.at:0,D.crewBase||0),F);return{due:clDue(base+c.every*60000,c.every*60000),ev:c.every*60000}}
+ const RK=({crew:'cr|',spots:'sp|',er:'er|',pm:'pm|'}[k]||'')+c.name,r=engDue(k,c.name,rc,RK,C.free?{every:c.every,free:1}:{every:c.every},L&&L.at,{sr:rr}),ok=!!r.due&&!r.idle&&!r.pause; /* 🧮 المحرّك الواحد */
+ return{due:ok?r.due:null,ev:r.ev||c.every*60000,why:ok?'':tWhy(r)}}
 /* 🚦 حالة أي مهمة ليها ميعاد: لون + علامة + كلمة + شكل إطار — عشان تتفهم حتى لو اتطبعت أبيض وأسود
    🔒 لسه بدري (مقفولة) · ⏳ قرّب (فتحت قبل الميعاد بـ openMins) · ⏰ ميعادها (المهلة lateMins) · ❗ متأخر · ✅ اتعملت */
 const OPENM=()=>Math.max(0,+(D.openMins??5))*60000,LATEM=()=>Math.max(0,+(D.lateMins??15))*60000,CLOSEM=()=>{const c=+(D.closeMins??60);return c>0?Math.max(c*60000,LATEM()):0};
 /* 🔒 بعد مهلة القفل الميعاد اللي ما اتعملش بيتقفل (اتحسب ❌) والميعاد اللي بعده هو اللي يبان */
-function clDue(due,ev){const C=CLOSEM();if(!C||!due||!(ev>0))return due;const now=NOW();if(now<=due+C)return due;return due+(Math.floor((now-due-C)/ev)+1)*ev}
+/* (الحساب القديم اتشال — كل المواعيد من المحرّك الواحد engDue) */
 function tst(left){return left>OPENM()?'early':left>0?'soon':left>=-LATEM()?'due':'late'}
 const TSI={early:'🔒',soon:'⏳',due:'⏰',late:'❗',done:'✅'};
 function tstTxt(st,left){return st==='early'?'🔒 يفتح الساعة '+hm(NOW()+left-OPENM()):st==='soon'?'⏳ فاضل '+mmss(left)+' — سجّل دلوقتي':st==='due'?'⏰ ميعادها دلوقتي — فاضل '+mmss(LATEM()+left)+' على التأخير':'❗ اتأخرت '+mmss(-left)+(MTOK?'':' — التأخير بيتحسب في تقييمك')}
@@ -890,16 +928,10 @@ const tdKey=x=>String((x&&x.name)||'').replace(/^[^\s\w\u0600-\u06FF]+\s*/,'').t
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.ckt');if(!t||t.dataset.st==='early')return;const n=t.querySelector('.ckh b')||t.querySelector('.ckh');if(n)TDOPEN[tdKey({name:n.textContent})]=Date.now()},true);
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.ckt[data-st="early"]');if(!t)return;e.stopPropagation();e.preventDefault();toast((t.querySelector('.cklbl')||{}).textContent||'🔒 لسه بدري')},true);
 function checkState(side,c,st){
- // كل نقطة ليها ميعاد مختلف: النقطة رقم i بتبدأ بعد بداية الإنتاج بـ i × الفاصل، فمايجوش كلهم مع بعض
- const last=(D.lastChecks||{})[side+'|'+c.name],prod=st&&st.line==='ينتج',i=Math.max(0,(D.checks||[]).findIndex(x=>x.name===c.name)),gap=(D.checkGap??15)*60000;
+ const last=(D.lastChecks||{})[side+'|'+c.name];
  const scr=ROLE==='prod'?null:SROLE[side];if(scr&&!COV()[scr])return{last,prod:false,rem:0,late:false,base:0,due:0,why:covWhy(scr)}; /* 🎛 محدش ماسك الشاشة دي دلوقتي: موقوفة مش متأخرة */
- const F=scr?COVF(scr):0;
- {const sp=tSpec('check',c.name,side);if(sp){const r=tDue(sp,last?last.at:0,0,F,'ck|'+side+'|'+c.name),ok=!r.off&&!r.idle&&!r.done,rem=ok?Math.round((r.due-NOW())/60000):0;return{last,prod:ok,rem,late:ok&&rem<0,base:ok?r.due-r.ev:0,due:ok?r.due:0,ev:r.ev,why:tWhy(r)}}}
- const E=whoEff(c),ri=Math.max(0,E.indexOf(SROLE[side])),off=E.length>1?ri*c.every*60000/E.length:0;
- {const g=gridDue(c.every*60000,'ck|'+side+'|'+c.name,F,{prod:1});if(g){if(g.none)return{last,prod:false,rem:0,late:false,base:0,due:0,why:'✓ مفيش ميعاد تاني في الإيكيب ده'};if(g.idle)return{last,prod:false,rem:0,late:false,base:0,due:0,why:'المصنع مش بينتج'};const r0=Math.round((g.due-NOW())/60000);return{last,prod:true,rem:r0,late:r0<0,base:g.due-g.ev,due:g.due,ev:g.ev}}} /* 🤝 نفس حساب المحاسبة */
- if(!prod&&last&&st&&+st.since){const d0=last.at+c.every*60000;if(d0<=+st.since&&(!CLOSEM()||NOW()<=d0+CLOSEM())){const r0=Math.round((d0-NOW())/60000);return{last,prod:true,rem:r0,late:r0<0,base:last.at,due:d0}}} /* ⏸ ميعاده جه قبل ما المصنع يقف: لسه عليه */
- const base=Math.max(last?last.at:0,prod&&st.since?st.since+i*gap+off:0,prod?F:0);const due=base>0?clDue(base+c.every*60000,c.every*60000):base+c.every*60000,rem=Math.round((due-NOW())/60000);
- return{last,prod,rem,late:prod&&base>0&&rem<0,base,due}}
+ const r=engDue('check',c.name,SROLE[side],'ck|'+side+'|'+c.name,{every:c.every,prod:1},last&&last.at),ok=!!r.due&&!r.idle&&!r.pause,rem=ok?Math.round((r.due-NOW())/60000):0; /* 🧮 المحرّك الواحد */
+ return{last,prod:ok,rem,late:ok&&rem<0,base:ok?r.due-(r.ev||0):0,due:ok?r.due:0,ev:r.ev,why:ok?'':tWhy(r)}}
 /* آخر فحص لأي نقطة من نفس الجهة — عشان الفاصل الإجباري */
 function lastAnyCheck(side){let t=0;Object.keys(D.lastChecks||{}).forEach(k=>{if(k.indexOf(side+'|')===0)t=Math.max(t,(D.lastChecks[k]||{}).at||0)});return t}
 /* ---------- متابعات رئيس العمال الدورية: أقسام العمال + نقاط النظافة ---------- */
@@ -966,9 +998,8 @@ const VPAIRS=()=>VROLES.flatMap(r=>((D.volt||{}).points||[]).filter(p=>p.roles.i
 function voltOn(){return !!VPAIRS().length}
 const VRN={op:['المشغل','مسؤول الإنتاج'],elec:['الكهربائي'],fore:['رئيس العمال'],asst:['مساعد المشغل']},VRL={op:'🔧 المشغل',elec:'⚡ الكهربائي',fore:'👷 رئيس العمال',asst:'🧑‍🔧 مشغل 2/3'};
 function vLast(pt,role){const L=D.lastVolt||{};let b=null;(VRN[role]||[]).forEach(n=>{const x=L[n+'|'+pt];if(x&&(!b||x.at>b.at))b=x});return b}
-function vDue(p,role){if(ROLE!=='prod'&&COV()[role]===null)return null;const F=ROLE==='prod'?0:COVF(role);{const sp=tSpec('volt',p.name,role);if(sp){const L=vLast(p.name,role),r=tDue(sp,L?L.at:0,0,F,'vt|'+role+'|'+p.name);return r.due||null}}{const g=gridDue(p.every*60000,'vt|'+role+'|'+p.name,F,{prod:D.voltProd!==0});if(g)return g.idle?null:(g.due||null)} /* 🤝 نفس حساب المحاسبة */const last=vLast(p.name,role),i=Math.max(0,p.roles.indexOf(role)),ev=p.every*60000;
- if(F&&!(last&&last.at>=F))return clDue(F+ev,ev); /* 🎛 أول قراءة بعد ما مسك الشاشة */
- return last?clDue(last.at+ev,ev):((D.cur||{}).from||NOW())+(i+1)*ev/Math.max(1,p.roles.length)}
+function vDueR(p,role){if(ROLE!=='prod'&&COV()[role]===null)return{pause:1,why:covWhy(role)};return engDue('volt',p.name,role,'vt|'+role+'|'+p.name,{every:p.every,prod:D.voltProd!==0},(vLast(p.name,role)||{}).at)} /* 🧮 المحرّك الواحد */
+function vDue(p,role){const r=vDueR(p,role);return r.due&&!r.idle&&!r.pause?r.due:null}
 const vState=(p,v)=>v===''||v==null||!(p.low&&p.high)?'':+v>p.high?'⬆ عالي':+v<p.low?'⬇ واطي':'✅ طبيعي';
 function voltCard(){return voltOn()?`<div class="card ckcard" style="border-color:#1565c0"><h2>🔌 قراءة الجهد الدورية</h2><div class="cktiles" id="vbox"></div></div>`:''}
 function renderVolt(){const b=$('#vbox');if(!b)return;const PR=VPAIRS();b.innerHTML=PR.map(({p,r},i)=>{const last=vLast(p.name,r),st=last&&vState(p,last.v),cl=covLbl(SIDEOF[r]);
@@ -976,7 +1007,7 @@ function renderVolt(){const b=$('#vbox');if(!b)return;const PR=VPAIRS();b.innerH
  <small class="cklast">${last?'آخر قراءة '+(last.v!==''&&last.v!=null?'<b class="'+(/عالي|واطي/.test(st)?'bad':'good')+'">'+esc(last.v)+' V '+st+'</b>':'بالصورة')+' · من '+ago(last.at):'لسه مفيش قراءات'}</small>
  <div class="ckbtns" style="grid-template-columns:1fr"><button type="button" class="ckb ckb0" data-vg="${i}" style="background:#1565c0;color:#fff">🔌 سجّل القراءة</button></div></div>`}).join('');
  b.querySelectorAll('[data-vg]').forEach(x=>x.onclick=()=>{const q=PR[+x.dataset.vg];if(q)voltModal(q.p,q.r)});tickVolt()}
-function tickVolt(){const b=$('#vbox');if(!b)return;VPAIRS().forEach(({p,r},i)=>{const t=b.querySelector(`[data-vp="${i}"]`);if(!t)return;const sp=tSpec('volt',p.name,r),d0=vDue(p,r);if(d0==null){t.className='ckt idle';t.querySelector('.ckclock').textContent='—';t.querySelector('.cklbl').textContent=covWhy(r)||(sp?tWhy(tDue(sp,0,0)):'')||'مش دلوقتي';t.querySelector('.ckbar i').style.width='0%';return}const ev=sp?(tDue(sp,(vLast(p.name,r)||{}).at||0,0).ev||p.every*60000):p.every*60000,left=d0-NOW();
+function tickVolt(){const b=$('#vbox');if(!b)return;VPAIRS().forEach(({p,r},i)=>{const t=b.querySelector(`[data-vp="${i}"]`);if(!t)return;const VR=vDueR(p,r),d0=VR.due&&!VR.idle&&!VR.pause?VR.due:null;if(d0==null){t.className='ckt idle';t.querySelector('.ckclock').textContent='—';t.querySelector('.cklbl').textContent=covWhy(r)||tWhy(VR)||'مش دلوقتي';t.querySelector('.ckbar i').style.width='0%';return}const ev=VR.ev||p.every*60000,left=d0-NOW();
  t.className='ckt '+(left<0?'late':left<=Math.min(600000,ev/3)?'soon':'ok');t.querySelector('.ckclock').textContent=(left<0?'+':'')+mmss(left);tstTile(t,left);
  t.querySelector('.cklbl').textContent=left<0?'متأخر على القراءة!':'باقي على القراءة';t.querySelector('.ckbar i').style.width=Math.min(100,Math.max(0,(1-left/ev)*100))+'%'})}
 setInterval(()=>quiet(tickVolt),1000);
@@ -2151,9 +2182,9 @@ function padBlocks(mv,T,NOM){T=T||{};NOM=NOM||{};const G=[],M={};(mv||[]).forEac
  const av=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*100)/100:null,nums=sx=>String(sx||'').split('|').map(x=>+x).filter(x=>x>0);
  return G.map((x,gi)=>{const a=x.L[0],col=a.kind==='دخول مخزن'?'#2e7d32':a.kind==='مباشر للمصنع'?'#6a1b9a':a.kind==='خروج للمصنع'?'#1565c0':'#78909c',bg=gi%2?'#fafaf7':'#fff';
   if(!x.io)return `<div style="border-right:5px solid ${col};background:${bg};padding:8px 10px;margin-bottom:6px;border-radius:6px;font-size:14px">🔧 <b>${esc(a.kind)}</b> · ${esc(a.wh?whLbl(a.wh):'—')} · <b>${tn(a.net)} ط</b>${a.sup?' · '+esc(a.sup):''} <small style="color:var(--mute)">· ${esc(rD(a.d))} ${esc(a.tm)} · ${esc(a.by||'')}</small></div>`;
-  const tot=x.L.reduce((s,m)=>s+(+m.net||0),0),TS=T[a.g]||[],mo=TS.filter(t=>t.t==='رطوبة').map(t=>+t.v),mo2=mo.length?mo:[].concat(...x.L.map(m=>nums(m.ts))),ex=TS.filter(t=>t.t==='استخلاص').map(t=>+t.v),ex2=ex.length?ex:nums(a.ex),n=x.L.length;
+  const tot=x.L.reduce((s,m)=>s+(+m.net||0),0),TS=T[a.g]||[],mo=TS.filter(t=>t.t==='رطوبة').map(t=>+t.v),rowT=[].concat(...x.L.map(m=>nums(m.ts))),mo2=rowT.length>=mo.length&&rowT.length?rowT:mo,/* 💧 التستات المتسجلة مع السيارة (الكل) — مش بس اللي اتسجلت وهي بتنزل */ex=TS.filter(t=>t.t==='استخلاص').map(t=>+t.v),ex2=ex.length?ex:nums(a.ex),n=x.L.length;
   const sum=[mo2.length?'💧 رطوبة متوسط <b>'+av(mo2)+'%</b> ('+mo2.length+' تست)':'',ex2.length?'🌾 استخلاص <b>'+av(ex2)+'%</b>':'',a.ye!==''&&a.ye!=null?'🟡 صفرا '+esc(String(a.ye))+'%':'',a.im!==''&&a.im!=null?'🧹 شوائب '+esc(String(a.im))+'%':''].filter(Boolean).join(' · ');
-  const rows=x.L.map((m,i)=>{const pt=TS.filter(t=>String(t.p)===String(m.wh)),own=pt.length?pt:(n===1?TS:[]);const pl=whLbl(m.wh).split(' / ');return `<tr><td style="white-space:nowrap">${a.kind==='مباشر للمصنع'?'مباشر':(n>1?'↳ ':'')+esc(pl[pl.length-1]||m.wh)+(n>1?'<br><small>('+(i+1)+' من '+n+')</small>':'')}</td><td class="n"><b>${tn(m.net)}</b></td>${n>1?`<td class="n">${tot?Math.round(m.net/tot*100):0}%</td>`:''}<td class="n">${m.moist==null?'—':fx(m.moist,2)+'%'}</td><td style="font-size:12.5px">${own.length?own.map(t=>`<span${ev(t)}>${tl(t)}</span>`).join('<br>'):nums(m.ts).length?'💧 '+nums(m.ts).join(' · '):'—'}</td></tr>`}).join('');
+  const rows=x.L.map((m,i)=>{const pt=TS.filter(t=>String(t.p)===String(m.wh)),own0=pt.length?pt:(n===1?TS:[]),rp=nums(m.ts),own=rp.length>own0.filter(t=>t.t==='رطوبة').length?own0.filter(t=>t.t!=='رطوبة'):own0;const pl=whLbl(m.wh).split(' / ');return `<tr><td style="white-space:nowrap">${a.kind==='مباشر للمصنع'?'مباشر':(n>1?'↳ ':'')+esc(pl[pl.length-1]||m.wh)+(n>1?'<br><small>('+(i+1)+' من '+n+')</small>':'')}</td><td class="n"><b>${tn(m.net)}</b></td>${n>1?`<td class="n">${tot?Math.round(m.net/tot*100):0}%</td>`:''}<td class="n">${m.moist==null?'—':fx(m.moist,2)+'%'}</td><td style="font-size:12.5px">${[own.length?own.map(t=>`<span${ev(t)}>${tl(t)}</span>`).join('<br>'):'',own===own0?'':'💧 '+rp.join(' · ')+' <small>('+rp.length+' تست)</small>'].filter(Boolean).join('<br>')||(rp.length?'💧 '+rp.join(' · '):'—')}</td></tr>`}).join('');
   return `<div style="border:1px solid var(--line);border-right:6px solid ${col};background:${bg};border-radius:8px;padding:8px 10px;margin-bottom:10px">
    <div style="font-size:15px"><b>🚛 ${NO[a.g]?'حمولة #'+NO[a.g]+' · ':''}${esc(a.kind)}</b>${a.kind!=='مباشر للمصنع'&&a.wh?' ← '+esc(whLbl(a.wh).split(' / ')[0]):''} · ${esc(rD(a.d))} ${esc(a.tm)}${a.truck?' · سيارة <b>'+esc(a.truck)+'</b>':''}${a.sup?' · '+esc(a.sup):''}${a.vr?' · صنف '+esc(a.vr):''}</div>
    <div style="font-size:14px;margin-top:2px">${a.tk?'🎫 كارت '+esc(a.tk)+' · ':''}${a.gr?'⚖ قائم '+fx(a.gr,0)+' · فارغ '+fx(a.ta,0)+' · ':''}صافي <b style="font-size:16px">${tn(tot)} ط</b>${n>1?' · <b style="color:#b26a00">🔀 نزلت على '+n+' أجزاء</b>':''}</div>
@@ -2361,15 +2392,16 @@ function todo(){const b=$('#todo');if(!b)return;const it=[];
  document.querySelectorAll('#app .ckt').forEach(t=>{const c=t.querySelector('.ckclock'),n=t.querySelector('.ckh b')||t.querySelector('.ckh');const sec=t.closest('section');if(!c||!/\d/.test(c.textContent)||/مش بينتج|ne produit pas/.test((t.querySelector('.cklbl')||{}).textContent||''))return; /* كل حاجة ليها ميعاد — مش بس القريبة */
   const raw=(c&&c.textContent)||'',neg=raw[0]==='+',sec2=pmin(raw)*60,nm=(n&&n.textContent||'').trim(),bx=t.closest('#chk,#r_crew,#r_spots,#vbox,#r_pm,#r_er,#wbox'),bid=bx?bx.id:'';
   it.push({t,late:/late/.test(t.className),sec:neg?-sec2:sec2,k:(neg?-sec2:sec2)+(t.closest('#r_pm')?1e7:0),name:nm,tab:sec&&sec.dataset.fs,raw,typ:bid==='chk'?(/^نظافة/.test(nm)?'clean':'check'):bid==='r_crew'?'crew':bid==='r_spots'?'clean':bid==='vbox'||bid==='wbox'?'volt':bid==='r_pm'?'pm':bid==='r_er'?'er':''})});
+ const hL=(t,w)=>{const r=engDue('hand',t,ROLE,'hd|'+t,{once:w},0,{noCov:1});return r.st==='over'||(!!r.none&&/اتقفل/.test(r.why||''))}; /* 🧮 الاستلام/التسليم/العداد: متأخر بنفس حساب المحاسبة */
  const H=D.cleanHand||{},cu=D.cur||{},TH=D.toolsHand||{},HB=Math.max(0,+((D.handBefore||{})[ROLE]??60))*60000,inW=cu.to&&NOW()>cu.to-HB,lateW=cu.to&&NOW()>cu.to-Math.min(HB,900000);
- if(ROLE==='asst'){if(!(TH['عدة استلام']&&sameShift(TH['عدة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام عدة المصنع',tab:'',raw:'',tools:1});if(inW&&!(TH['عدة تسليم']&&sameShift(TH['عدة تسليم'])))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم عدة المصنع',tab:'',raw:'',tools:1})}
- else if(ROLE==='fore'&&!(H['نظافة استلام']&&sameShift(H['نظافة استلام'])))it.push({late:true,k:-1e9,name:'📥 استلام المصنع: نضيف ولا لأ؟',tab:'clean',raw:'',hand:1});
- if(ROLE==='elec'&&D.meterOn!==false){const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))it.push({late:true,k:-1e9+2,name:'🔢 قراءة عداد الكهرباء — أول الوردية',raw:'',meter:1});else if(inW&&!(M&&M.at>=cu.to-HB))it.push({late:lateW,k:-1e9+3,name:'🔢 قراءة عداد الكهرباء — آخر الوردية',raw:'',meter:1})}
- if(ROLE==='fore'&&inW&&!(H['نظافة تسليم']&&sameShift(H['نظافة تسليم'])))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم المصنع: نضيف؟',tab:'clean',raw:'',hand:1});
+ if(ROLE==='asst'){if(!(TH['عدة استلام']&&sameShift(TH['عدة استلام'])))it.push({late:hL('عدة استلام','start'),k:-1e9,name:'📥 استلام عدة المصنع',tab:'',raw:'',tools:1});if(inW&&!(TH['عدة تسليم']&&sameShift(TH['عدة تسليم'])))it.push({late:hL('عدة تسليم','end'),k:-1e9+1,name:'📤 تسليم عدة المصنع',tab:'',raw:'',tools:1})}
+ else if(ROLE==='fore'&&!(H['نظافة استلام']&&sameShift(H['نظافة استلام'])))it.push({late:hL('نظافة استلام','start'),k:-1e9,name:'📥 استلام المصنع: نضيف ولا لأ؟',tab:'clean',raw:'',hand:1});
+ if(ROLE==='elec'&&D.meterOn!==false){const M=D.lastMeter;if(cu.from&&!(M&&M.at>=cu.from-1800000))it.push({late:hL('عداد كهرباء','any'),k:-1e9+2,name:'🔢 قراءة عداد الكهرباء — أول الوردية',raw:'',meter:1});else if(inW&&!(M&&M.at>=cu.to-HB))it.push({late:hL('عداد كهرباء','any'),k:-1e9+3,name:'🔢 قراءة عداد الكهرباء — آخر الوردية',raw:'',meter:1})}
+ if(ROLE==='fore'&&inW&&!(H['نظافة تسليم']&&sameShift(H['نظافة تسليم'])))it.push({late:hL('نظافة تسليم','end'),k:-1e9+1,name:'📤 تسليم المصنع: نضيف؟',tab:'clean',raw:'',hand:1});
  if(ROLE==='fore'){if(!hasiDone('in'))it.push({late:true,k:-1e9,name:'📥 استلام الحاسي: فاضية ولا مليانة؟',raw:'',hasi:'in'});if(inW&&!hasiDone('out'))it.push({late:lateW,k:-1e9+1,name:'📤 تسليم الحاسي: فاضية ولا مليانة؟',raw:'',hasi:'out'})}
  if(ROLE==='op'&&inW&&!(D.lastShiftEnd&&D.lastShiftEnd.at>=cu.from))it.push({late:lateW,k:-1e9+1,name:'📋 إنتاج آخر الوردية والتسليم',raw:'',opEnd:1});
- if(ROLE==='op'&&isHolder()){const OH=D.opHand||{},oi=OH['استلام وردية'],oo=OH['تسليم وردية'];if(!(oi&&sameShift(oi)))it.push({late:true,k:-1e9,name:'📥 استلام الوردية من اللي قبلك',raw:'',opHand:1});
-  else if(inW&&D.lastShiftEnd&&D.lastShiftEnd.at>=cu.from&&!(oo&&sameShift(oo)))it.push({late:lateW,k:-1e9+2,name:'📤 سلّم الوردية',raw:'',opHand:1})}
+ if(ROLE==='op'&&isHolder()){const OH=D.opHand||{},oi=OH['استلام وردية'],oo=OH['تسليم وردية'];if(!(oi&&sameShift(oi)))it.push({late:hL('استلام وردية','start'),k:-1e9,name:'📥 استلام الوردية من اللي قبلك',raw:'',opHand:1});
+  else if(inW&&D.lastShiftEnd&&D.lastShiftEnd.at>=cu.from&&!(oo&&sameShift(oo)))it.push({late:hL('تسليم وردية','end'),k:-1e9+2,name:'📤 سلّم الوردية',raw:'',opHand:1})}
  /* الريس: المكان اللي فيه فحص ومتابعة عمال بنفس الاسم (زي الرباص) = متابعة واحدة */
  {const nz=x=>String(x||'').replace(/^ال/,'').trim(),CK=it.filter(x=>x.typ==='check'),CR=it.filter(x=>x.typ==='crew');
   CK.forEach(a=>{const b=CR.find(y=>nz(y.name)===nz(a.name));if(!b)return;const m={t:a.t,late:a.late||b.late,sec:Math.min(a.sec,b.sec),k:Math.min(a.k,b.k),name:a.name,raw:a.sec<=b.sec?a.raw:b.raw,typ:'spot',merged:{ck:a.t,cr:b.t}};
@@ -2378,7 +2410,7 @@ function todo(){const b=$('#todo');if(!b)return;const it=[];
  (D.orders||[]).forEach(o=>it.push({late:true,sec:o.urgent?-3e6:-1.5e6,name:'📌 '+(o.urgent?'طلب عاجل':'طلب')+' من المدير: '+o.text,raw:'',order:o}));
  taskItems().forEach(x=>it.push(x));try{mwSrvItems(it).forEach(x=>it.push(x))}catch(e){}
  it.forEach(x=>{if(x.t&&x.t.dataset.st&&x.t.dataset.st!=='idle'){x.st=x.t.dataset.st;return}if(x.order||x.task&&x.sec==null){x.st=x.order&&x.order.urgent?'late':'due';return}if(x.sec!=null){x.st=tst(x.sec*1000);return}
-  const start=/^📥|أول الوردية/.test(x.name);x.st=start?(cu.from&&NOW()-cu.from>LATEM()?'late':'due'):(x.late?'late':'due')});
+  x.st=x.late?'late':'due'}); /* 🧮 متأخر ولا لأ: من المحرّك الواحد (زي المحاسبة) */
  it.forEach(x=>{if(x.st)x.late=x.st==='late'});
  const SK=x=>x.sec!=null?x.sec:(x.late?-1e6:0);it.sort((a,b)=>SK(a)-SK(b)); /* بالوقت: الأكتر تأخير فوق، وبعده الأقرب */
  /* الفاصل بين المهام: لو حاجتين ميعادهم قريب، التانية دورها بعد الفاصل */
@@ -2422,13 +2454,7 @@ function spotDo(o){const c=D.checks[+o.merged.ck.dataset.i],cr=RCFG.crew.list()[
 /* المهام الإضافية اللي المدير بيحطها: كل كام دقيقة، أو مواعيد ثابتة */
 function taskItems(T0,forRole){const out=[],T=T0||D.tasks||[],L=D.lastTasks||{},cu=D.cur||{},now=NOW(),s=D.state||{},MY=forRole?[forRole]:(ROLE==='op'||ROLE==='asst'?SCRS():[ROLE]);
  T.forEach(t=>{if(t.on===false)return;const tr=MY.find(r=>(t.who||[ROLE]).includes(r))||(forRole?null:(t.who||[]).length?null:ROLE);if(!tr)return; /* 🎛 المهمة على الشاشة اللي ماسكها */
-  if(['op','asst','fore','elec'].includes(tr)&&!COV()[tr])return;const F=COVF(tr),last=((L[tr+'|'+t.name])||((t.who||[]).length>1?null:L[t.name])||{}).at||0;let due=null;const sp=tSpec('task',t.name,tr);
-  if(sp){const r=tDue(sp,last,cu.from,F,'tk|'+tr+'|'+t.name);if(!r.due)return;due=r.due}
-  else if(+t.every>0&&gridDue(t.every*60000,'tk|'+tr+'|'+t.name,F,{prod:!!t.prod})){const g=gridDue(t.every*60000,'tk|'+tr+'|'+t.name,F,{prod:!!t.prod});if(!g.due||g.idle)return;due=g.due} /* 🤝 نفس حساب المحاسبة */
-  else if(t.prod&&s.line!=='ينتج'){const d0=+t.every>0?Math.max(last,cu.from||0,F)+t.every*60000:0;if(!(d0&&+s.since&&d0<=+s.since&&(!CLOSEM()||now<=d0+CLOSEM())))return;due=d0} /* ⏸ ميعادها جه قبل الوقفة: لسه عليه */
-  else if(+t.every>0){due=Math.max(last,cu.from||0,F)+t.every*60000}
-  else if((t.times||[]).length&&cu.from){const d0=new Date(cu.from),slots=t.times.map(h=>{const[a,b]=String(h).split(':').map(Number);let x=atHM(d0.getTime(),a,b,0);if(x<cu.from)x+=864e5;return x}).filter(x=>x>=cu.from&&x<=(cu.to||Infinity)).sort((a,b)=>a-b);
-   const passed=slots.filter(x=>x<=now&&x>=F).pop(),next=slots.find(x=>x>now);due=passed&&last<passed?passed:next||null}
+  if(['op','asst','fore','elec'].includes(tr)&&!COV()[tr])return;const F=COVF(tr),last=((L[tr+'|'+t.name])||((t.who||[]).length>1?null:L[t.name])||{}).at||0;let due=null;const r=engDue('task',t.name,tr,'tk|'+tr+'|'+t.name,{every:+t.every||0,times:t.times||[],prod:!!t.prod},last);if(!r.due||r.idle||r.pause)return;due=r.due; /* 🧮 المحرّك الواحد */
   if(due==null)return;const ms=due-now;out.push({late:ms<0,sec:Math.round(ms/1000),name:'📋 '+t.name+(tr!==ROLE&&(ROLE==='op'||ROLE==='asst')?' (بدل '+String(RLBL[tr]||'').replace(/^\S+\s/,'')+')':''),raw:(ms<0?'+':'')+mmss(ms),task:t,tr})});return out}
 
 setInterval(()=>{if(['fore','asst','op','elec'].includes(ROLE))quiet(todo)},5000);
@@ -4167,6 +4193,11 @@ function mwKey(x){const l=String(x.lbl||''),n=l.replace(/^[^\s\w\u0600-\u06FF]+\
 function mwSrvAct(x){const ck=(D.checks||[]).find(c=>String(x.lbl).replace(/\s+$/,'').endsWith(c.name)),sd=SIDEOF[x.rk];
  if(ck&&sd&&/فحص/.test(x.lbl)){const L=levels(ck.name),SH=/^نظافة/.test(ck.name)?['✅ اتنضفت','⚠ جزئي','❌ لأ']:SHORT;modal('🔎 '+esc(String(x.lbl).replace(/^[^\s\w\u0600-\u06FF]+\s*/,''))+' — ميعاده '+hm(x.t),`<p class="note wide">${x.st==='over'?'متأخر عليك ولسه تقدر تسجّله (هيتحسب ⏰ متأخر).':'ميعاده دلوقتي — سجّله.'} اختار الحالة:</p><div class="wide" style="display:flex;gap:6px;flex-wrap:wrap">${L.map((lv,j)=>`<button type="button" class="btn ckb${j}" data-mwl="${j}" style="flex:1">${SH[j]}</button>`).join('')}</div>`,()=>{},'قفل');setTimeout(()=>document.querySelectorAll('[data-mwl]').forEach(q=>q.onclick=()=>{$('#modal').innerHTML='';doCheck(ck,+q.dataset.mwl,sd,1)}),40);return}
  const T=(D.tasks||[]).find(t=>String(x.lbl).replace(/\s+$/,'').endsWith(t.name));if(T)return todoAct({task:T,tr:x.rk,name:x.lbl,st:'due'});
+ /* 🛟 الجهد والجولات (لوح/مواتير/طاقم/أماكن): بيتسجل على طول من هنا — حتى لو المربع بتاعه في «المواعيد» لسه شايفه مقفول */
+ const nm=String(x.lbl).replace(/\s+$/,''),VP=/جهد/.test(nm)&&((D.volt||{}).points||[]).filter(p=>nm.endsWith(p.name)).sort((a,b)=>b.name.length-a.name.length)[0];if(VP){voltModal(VP,x.rk);return}
+ for(const k of ['er','pm','crew','spots']){const C=RCFG[k];if(!C)continue;let L=[];try{L=C.list()||[]}catch(e){}const ci=L.findIndex(c=>nm.endsWith(c.name));if(ci<0)continue;const c=L[ci],LV=C.levels||[];
+  modal('🔎 '+esc(c.name)+' — ميعاده '+hm(x.t),`<p class="note wide">${x.st==='over'?'متأخر عليك ولسه تقدر تسجّله (هيتحسب ⏰ متأخر).':'ميعاده دلوقتي — سجّله.'} اختار الحالة:</p><div class="wide" style="display:flex;gap:6px;flex-wrap:wrap">${LV.map((lv,j)=>`<button type="button" class="btn ckb${Math.min(j,2)}" data-mwr="${j}" style="flex:1">${esc(lv)}</button>`).join('')}</div>`,()=>{},'قفل');
+  setTimeout(()=>document.querySelectorAll('[data-mwr]').forEach(q=>q.onclick=()=>{$('#modal').innerHTML='';roundDo(k,c,+q.dataset.mwr)}),40);return}
  goTab('all');setTimeout(()=>{const t=[...document.querySelectorAll('#app .ckt')].find(t=>String(x.lbl).includes(((t.querySelector('.ckh b')||t.querySelector('.ckh')||{}).textContent||'').trim()||'@@'));if(t)showEl(t);else toast('سجّل «'+String(x.lbl).replace(/^[^\s\w\u0600-\u06FF]+\s*/,'')+'» من «➕ تسجيل» أو «✅ المواعيد»')},150)}
 function mwMissRender(){let b=$('#mwmiss');if(!b)return;const c=D.cur||{};if(!MWC||!D.keepMissed||(c.day&&(MWC.day!==c.day||MWC.shift!==c.shift))){b.innerHTML='';return}
  const L=mwFlat(MWC).filter(x=>x.st==='miss');
