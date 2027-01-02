@@ -923,6 +923,28 @@ const TSI={early:'🔒',soon:'⏳',due:'⏰',late:'❗',done:'✅'};
 function tstTxt(st,left){return st==='early'?'🔒 يفتح الساعة '+hm(NOW()+left-OPENM()):st==='soon'?'⏳ فاضل '+mmss(left)+' — سجّل دلوقتي':st==='due'?'⏰ ميعادها دلوقتي — فاضل '+mmss(LATEM()+left)+' على التأخير':'❗ اتأخرت '+mmss(-left)+(MTOK?'':' — التأخير بيتحسب في تقييمك')}
 function tstTile(t,left){if(!t)return;const st=tst(left);t.className='ckt s-'+st+(st==='late'?' late':st==='early'?' ok':' soon');t.dataset.st=st;const l=t.querySelector('.cklbl');if(l)l.textContent=tstTxt(st,left)}
 /* ✅ اللي اتعمل بيفضل ظاهر أخضر في «عليك دلوقتي» لمدة doneSecs (المدير بيحددها) وبعدين يختفي */
+/* 🕐 الساعة بنظام 24 ساعة في كل البرنامج: أي خانة وقت (ساعة لوحدها أو يوم وساعة) بتفتح اختيار 24 ساعة — بدل ساعة الموبايل اللي ممكن تبقى 12 ساعة */
+function T24(){document.querySelectorAll('input[type="time"],input[type="datetime-local"]').forEach(i=>{const dt=i.type==='datetime-local';i.dataset.t24=dt?'dt':'t';try{i.type='text'}catch(e){}i.readOnly=true;i.setAttribute('inputmode','none');i.setAttribute('autocomplete','off');if(!i.placeholder)i.placeholder=dt?'📅 يوم · 🕐 ساعة':'🕐 --:--';i.style.direction='ltr';i.style.textAlign='center'})}
+try{new MutationObserver(()=>{if(document.querySelector('input[type="time"],input[type="datetime-local"]'))T24()}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('input[data-t24]');if(!i||i.disabled)return;e.preventDefault();e.stopPropagation();tp24(i)},true);
+function tp24(inp){const dt=inp.dataset.t24==='dt',v0=String(inp.value||''),m=v0.match(/(\d{1,2}):(\d{2})/),P=n=>String(n).padStart(2,'0');let H=m?+m[1]:null,M=m?+m[2]:null,Dy=dt?(/^\d{4}-\d{2}-\d{2}/.test(v0)?v0.slice(0,10):fDay()):'';
+ let o=document.getElementById('tp24');if(o)o.remove();o=document.createElement('div');o.id='tp24';o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+ const B=(on)=>'padding:10px 0;border-radius:10px;border:1px solid #bbb;font-size:18px;font-weight:800;background:'+(on?'#1b5e20':'#fff')+';color:'+(on?'#fff':'#222');
+ const draw=()=>{o.innerHTML=`<div style="background:#fff;color:#222;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:12px 12px 18px;direction:rtl;max-height:92vh;overflow:auto">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">🕐 اختار الساعة (نظام 24 ساعة)</b><b style="font-size:28px;direction:ltr">${H==null?'--':P(H)}:${M==null?'--':P(M)}</b></div>
+  ${dt?`<label style="display:block;margin:8px 0">📅 اليوم<input type="date" id="tp24d" value="${Dy}" style="width:100%;font-size:17px"></label>`:''}
+  <div style="margin:8px 0 4px;color:#666">الساعة</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;direction:ltr">${Array.from({length:24},(_,h)=>`<button type="button" data-h="${h}" style="${B(h===H)}">${P(h)}</button>`).join('')}</div>
+  <div style="margin:10px 0 4px;color:#666">الدقيقة</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;direction:ltr">${Array.from({length:12},(_,k)=>k*5).map(x=>`<button type="button" data-m="${x}" style="${B(x===M)}">${P(x)}</button>`).join('')}</div>
+  <label style="display:flex;gap:8px;margin-top:10px;align-items:center">دقيقة بالظبط (0–59)<input id="tp24m" type="number" min="0" max="59" inputmode="numeric" value="${M==null?'':M}" style="width:90px;font-size:17px;text-align:center"></label>
+  <div style="display:flex;gap:8px;margin-top:12px"><button type="button" id="tp24ok" class="btn" style="flex:2;min-height:48px">✅ تمام</button><button type="button" id="tp24x" class="btn ghost" style="flex:1;min-height:48px">إلغاء</button></div></div>`;
+  o.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{H=+b.dataset.h;if(M==null)M=0;keep();draw()});
+  o.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=+b.dataset.m;keep();draw()});
+  const mi=o.querySelector('#tp24m');mi.oninput=()=>{const x=Math.round(+mi.value);if(mi.value!==''&&x>=0&&x<=59){M=x;o.querySelector('b[style*="28px"]').textContent=(H==null?'--':P(H))+':'+P(M)}};
+  const di=o.querySelector('#tp24d');if(di)di.onchange=()=>{Dy=di.value};
+  o.querySelector('#tp24x').onclick=()=>o.remove();
+  o.querySelector('#tp24ok').onclick=()=>{if(H==null){toast('اختار الساعة');return}if(M==null)M=0;if(dt&&!Dy){toast('اختار اليوم');return}inp.value=dt?Dy+'T'+P(H)+':'+P(M):P(H)+':'+P(M);inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));o.remove()}};
+ const keep=()=>{const di=o.querySelector('#tp24d');if(di)Dy=di.value};
+ o.addEventListener('click',e=>{if(e.target===o)o.remove()});document.body.appendChild(o);draw()}
 const TDOPEN={},TDDONE={},DONEMS=()=>Math.max(0,+(D.doneSecs??2))*1000;
 const tdKey=x=>String((x&&x.name)||'').replace(/^[^\s\w\u0600-\u06FF]+\s*/,'').trim();
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.ckt');if(!t||t.dataset.st==='early')return;const n=t.querySelector('.ckh b')||t.querySelector('.ckh');if(n)TDOPEN[tdKey({name:n.textContent})]=Date.now()},true);
